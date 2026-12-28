@@ -1,0 +1,131 @@
+import { createAdminClient } from "@/lib/supabase/server";
+import { ModuleKey } from "@/lib/constants";
+import { NextResponse } from "next/server";
+import { defineRoute } from "@/shared/api/run-route";
+import { requireAuth, requirePermission } from "@/shared/api/guards/rbac";
+
+/**
+ * GET /api/title-companies/[id]
+ */
+export const GET = defineRoute({
+  guards: [requireAuth(), requirePermission(ModuleKey.DROPDOWN_CONFIGURATION, "can_view")],
+  handler: async function getTitleCompany(_request, ctx) {
+  try {
+    const { id } = ctx.params;
+    const db = await createAdminClient();
+    const { data: titleCompany, error } = await db
+      .from("title_companies")
+      .select("*")
+      .eq("id", id)
+      .single();
+
+    if (error || !titleCompany) {
+      return NextResponse.json({ error: "Title company not found" }, { status: 404 });
+    }
+
+    return NextResponse.json(titleCompany, { status: 200 });
+  } catch (error: any) {
+    console.error("Error fetching title company:", error);
+    return NextResponse.json({ error: "Failed to fetch title company" }, { status: 500 });
+  }
+  },
+});
+
+/**
+ * PUT /api/title-companies/[id]
+ */
+export const PUT = defineRoute({
+  guards: [requireAuth(), requirePermission(ModuleKey.DROPDOWN_CONFIGURATION, "can_edit")],
+  handler: async function updateTitleCompany(request, ctx) {
+  try {
+    const { id } = ctx.params;
+    const body = await request.json();
+    const { name, color_bg, color_text } = body;
+
+    const db = await createAdminClient();
+    const updateData: Record<string, any> = {};
+    if (name !== undefined) updateData.name = name;
+    if (color_bg !== undefined) updateData.color_bg = color_bg || null;
+    if (color_text !== undefined) updateData.color_text = color_text || null;
+
+    if (Object.keys(updateData).length === 0) {
+      return NextResponse.json({ error: "No fields to update" }, { status: 400 });
+    }
+
+    const { data: titleCompany, error } = await db
+      .from("title_companies")
+      .update(updateData)
+      .eq("id", id)
+      .select()
+      .single();
+
+    if (error) {
+      return NextResponse.json({ error: error.message }, { status: 500 });
+    }
+    if (!titleCompany) {
+      return NextResponse.json({ error: "Title company not found" }, { status: 404 });
+    }
+
+    return NextResponse.json(titleCompany, { status: 200 });
+  } catch (error: any) {
+    console.error("Error updating title company:", error);
+    return NextResponse.json({ error: "Failed to update title company" }, { status: 500 });
+  }
+  },
+});
+
+/**
+ * DELETE /api/title-companies/[id]
+ * Returns 409 with relatedProjects when any project uses this title company.
+ */
+export const DELETE = defineRoute({
+  guards: [requireAuth(), requirePermission(ModuleKey.DROPDOWN_CONFIGURATION, "can_delete")],
+  handler: async function deleteTitleCompany(_request, ctx) {
+  try {
+    const { id } = ctx.params;
+    const db = await createAdminClient();
+
+    const { data: relatedProjects, error: fetchError } = await db
+      .from("projects")
+      .select("id, address, project_status:project_statuses(name)")
+      .eq("title_company_id", id);
+
+    if (fetchError) {
+      return NextResponse.json({ error: fetchError.message }, { status: 500 });
+    }
+
+    if (relatedProjects && relatedProjects.length > 0) {
+      type Embed = { name?: string } | { name?: string }[] | null | undefined;
+      type RelatedRow = { id: string; address: string; project_status?: Embed };
+      const rows = relatedProjects as RelatedRow[];
+      const label = (embed: Embed): string => {
+        if (embed == null) return "";
+        return Array.isArray(embed) ? embed[0]?.name ?? "" : embed.name ?? "";
+      };
+      return NextResponse.json(
+        {
+          error: "Title company cannot be deleted because it has projects linked to it.",
+          code: "HAS_RELATED_PROJECTS",
+          relatedProjects: rows.map((p) => ({
+            id: p.id,
+            address: p.address,
+            status: label(p.project_status),
+          })),
+        },
+        { status: 409 }
+      );
+    }
+
+    const { error } = await db.from("title_companies").delete().eq("id", id);
+
+    if (error) {
+      return NextResponse.json({ error: error.message }, { status: 500 });
+    }
+
+    return NextResponse.json({ message: "Title company deleted successfully" }, { status: 200 });
+  } catch (error: any) {
+    console.error("Error deleting title company:", error);
+    return NextResponse.json({ error: "Failed to delete title company" }, { status: 500 });
+  }
+  },
+});

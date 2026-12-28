@@ -1,0 +1,116 @@
+---
+description: Clean code standards — structure, comments, concurrency, error handling
+alwaysApply: true
+---
+
+# Clean Code Standards
+
+## Single Responsibility
+
+- Each function does **one thing**. If a function parses input AND queries the DB AND formats output, split it.
+- Each file owns **one concept** (a route, a hook, a component, a utility group).
+- Extract helpers into `lib/` or colocated `utils/` rather than inlining complex logic.
+
+```typescript
+// BAD — one handler doing everything
+export async function GET(req: NextRequest) {
+  const user = await getUser(req);
+  const raw = await db.query(/* … */);
+  const mapped = raw.map(r => ({ /* 20 lines of mapping */ }));
+  const csv = convertToCsv(mapped);
+  return new NextResponse(csv);
+}
+
+// GOOD — responsibilities split
+export async function GET(req: NextRequest) {
+  const user = await authorize(req);
+  const rows = await fetchDistributions(user, parseParams(req));
+  return respondCsv(rows);
+}
+```
+
+## Concurrency — Use `Promise.all` for Independent Work
+
+Whenever two or more async operations are **independent**, run them in parallel.
+
+```typescript
+// BAD — sequential when there's no dependency
+const projects = await prisma.project.findMany();
+const investors = await prisma.investor.findMany();
+const statuses = await prisma.status.findMany();
+
+// GOOD — parallel
+const [projects, investors, statuses] = await Promise.all([
+  prisma.project.findMany(),
+  prisma.investor.findMany(),
+  prisma.status.findMany(),
+]);
+```
+
+Use `Promise.allSettled` when failures should not abort sibling work (e.g. sending notifications).
+
+## Comments & Docstrings
+
+- **Do not** write comments that restate the code (`// increment counter`).
+- **Do** write JSDoc on exported functions, interfaces, and non-obvious helpers.
+- **Do** explain *why*, not *what* — trade-offs, edge cases, workarounds.
+
+```typescript
+// BAD
+// Get the user
+const user = await getUser();
+
+// GOOD — explains a non-obvious constraint
+/** Admin client bypasses RLS; use only in server routes after auth check. */
+const db = await createAdminClient();
+```
+
+## Naming
+
+- **Functions**: verb-first (`fetchAllocations`, `mapRpcRow`, `parseMonthParam`).
+- **Booleans**: `is` / `has` / `should` prefix (`isInternal`, `hasAccess`).
+- **Constants**: `UPPER_SNAKE` for true compile-time constants only.
+- Avoid generic names like `data`, `result`, `info` — prefer `distributions`, `rpcResult`, `investorRows`.
+
+## Error Handling
+
+- Never swallow errors with empty `catch {}`.
+- In API routes: log with context, return a structured JSON error, and use correct HTTP status codes.
+- Wrap third-party calls (Supabase RPC, Prisma, S3) so callers get domain errors, not raw library errors.
+
+```typescript
+// BAD
+try { await save(); } catch (e) {}
+
+// GOOD
+try {
+  await save();
+} catch (err) {
+  console.error("Failed to save allocation", { allocationId, err });
+  throw new AppError("ALLOCATION_SAVE_FAILED", { cause: err });
+}
+```
+
+## Function & File Size
+
+- Functions: aim for **< 40 lines**. If longer, extract.
+- Files: aim for **< 300 lines**. If a component grows, split into sub-components.
+- API route files: keep the handler thin; push business logic into `lib/`.
+
+## TypeScript Strictness
+
+- No `any` unless interfacing with untyped externals — and add a `// TODO: type properly` comment.
+- Prefer `unknown` over `any` in catch blocks and generic params.
+- Define explicit return types on exported functions.
+
+## React & Next.js Patterns
+
+- Prefer Server Components; mark `"use client"` only when the component needs browser APIs or interactivity.
+- Colocate hooks with their feature folder (`features/*/hooks/`).
+- Keep `page.tsx` files thin — delegate to a feature-level content component.
+
+## Prisma & DB
+
+- Never run N+1 queries — use `include`, `select`, or a single RPC/raw query.
+- Use transactions (`prisma.$transaction`) for multi-write operations.
+- Keep schema changes in versioned migrations, not `db push` in production.
