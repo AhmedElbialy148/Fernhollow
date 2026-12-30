@@ -49,11 +49,7 @@ const ProjectAllocations = ({
           className={`hidden lg:block border border-foreground/10 w-fit mx-auto mt-1 rounded-md 
       hover:bg-tertiary/30 group transition-all duration-500 ${isExpanded ? 'mb-2' : ''}`}
         >
-          <span
-            className={`${isExpanded ? 'text-tertiary' : 'text-foreground'} group-hover:text-tertiary transition-all duration-500`}
-          >
-            {isExpanded ? 'Minimize view' : 'Expand view'}
-          </span>
+          {isExpanded ? 'Minimize view' : 'Expand view'}
         </PrimaryButton>
       )}
 

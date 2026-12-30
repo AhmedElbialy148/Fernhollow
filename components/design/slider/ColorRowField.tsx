@@ -1,4 +1,5 @@
 import React from 'react'
+import { badgeTextColor } from '@/components/design/colored-badge'
 
 type ColorRowFieldProps = {
   label?: string
@@ -7,11 +8,10 @@ type ColorRowFieldProps = {
 }
 
 const DEFAULT_BG = '#96a6cf'
-const DEFAULT_TEXT = '#000000'
 
 const ColorRowField = ({ label = 'Color', bg, text }: ColorRowFieldProps) => {
   const background = (bg && bg.trim()) || DEFAULT_BG
-  const color = (text && text.trim()) || DEFAULT_TEXT
+  const color = badgeTextColor(background, text)
 
   return (
     <div className="flex items-center justify-between px-3 py-2 hover:bg-foreground/5 transition-colors group">

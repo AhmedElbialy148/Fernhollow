@@ -1,6 +1,7 @@
 'use client'
 
 import React from 'react'
+import { badgeTextColor } from '@/components/design/colored-badge'
 
 type ColorFieldProps = {
   title: string
@@ -10,11 +11,10 @@ type ColorFieldProps = {
 }
 
 const DEFAULT_BG = '#96a6cf'
-const DEFAULT_TEXT = '#000000'
 
 export default function ColorField({ title, bg, text, className }: ColorFieldProps) {
   const background = (bg && bg.trim()) || DEFAULT_BG
-  const color = (text && text.trim()) || DEFAULT_TEXT
+  const color = badgeTextColor(background, text)
 
   return (
     <div className={className}>

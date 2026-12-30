@@ -1,6 +1,7 @@
 'use client';
 
 import { useState } from 'react';
+import { useLatestError } from './useLatestError';
 import { Org, OrgType } from '@/lib/types';
 import { buildQueryParams } from '@/lib/utils';
 
@@ -68,7 +69,7 @@ export type DeleteOrgResult =
 
 export function useOrgs() {
   const [loading, setLoading] = useState(false);
-  const [error, setError] = useState<string | null>(null);
+  const [errorRef, setError] = useLatestError();
 
   const getAll = async (params?: { 
     org_type?: string; 
@@ -264,6 +265,8 @@ export function useOrgs() {
     update,
     delete: deleteOrg,
     loading,
-    error,
+    get error() {
+      return errorRef.current;
+    },
   };
 }

@@ -4,6 +4,32 @@ import { DEMO_MODE, DEMO_PERSONAS, isDemoPersona } from "@/lib/demo";
 import { enforceRateLimit } from "@/lib/rate-limit";
 import { createAdminClient, createClient } from "@/lib/supabase/server";
 
+const MAX_ATTEMPTS = 6;
+
+/**
+ * Sign the visitor in and return the user id.
+ *
+ * Supabase keeps one login token per account, so when visitors click at the same moment each
+ * new token cancels the previous one. Retry with a fresh token after a short random wait.
+ */
+async function signInAs(email: string): Promise<string> {
+  const admin = await createAdminClient();
+  const supabase = await createClient();
+
+  for (let attempt = 1; ; attempt++) {
+    const { data: link, error: linkError } = await admin.auth.admin.generateLink({ type: "magiclink", email });
+    if (linkError) throw linkError;
+
+    const { data, error } = await supabase.auth.verifyOtp({
+      type: "magiclink",
+      token_hash: link.properties.hashed_token,
+    });
+    if (data.user) return data.user.id;
+    if (error?.code !== "otp_expired" || attempt === MAX_ATTEMPTS) throw error ?? new Error("No user returned");
+    await new Promise((resolve) => setTimeout(resolve, Math.random() * 400 * attempt));
+  }
+}
+
 /**
  * POST /api/auth/demo-login — body `{ persona: "admin" | "investor" }`.
  *
@@ -22,21 +48,8 @@ export async function POST(request: NextRequest) {
     const limited = await enforceRateLimit(request, { name: "demo-login", max: 30, windowSeconds: 15 * 60 });
     if (limited) return limited;
 
-    const admin = await createAdminClient();
-    const { data: link, error: linkError } = await admin.auth.admin.generateLink({
-      type: "magiclink",
-      email: DEMO_PERSONAS[persona].email,
-    });
-    if (linkError) throw linkError;
-
-    const supabase = await createClient();
-    const { data, error } = await supabase.auth.verifyOtp({
-      type: "magiclink",
-      token_hash: link.properties.hashed_token,
-    });
-    if (error || !data.user) throw error ?? new Error("No user returned");
-
-    return await buildLoginResponse(data.user.id);
+    const userId = await signInAs(DEMO_PERSONAS[persona].email);
+    return await buildLoginResponse(userId);
   } catch (error) {
     console.error("Error during demo login:", error);
     return NextResponse.json({ error: "Demo sign-in is unavailable right now" }, { status: 500 });

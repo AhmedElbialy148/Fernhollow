@@ -1,6 +1,7 @@
 'use client';
 
 import { useState } from 'react';
+import { useLatestError } from './useLatestError';
 import type { ProjectStatus } from '@/lib/types';
 import { buildQueryParams } from '@/lib/utils';
 
@@ -18,7 +19,7 @@ export type DeleteProjectStatusResult =
 
 export function useProjectStatuses() {
   const [loading, setLoading] = useState(false);
-  const [error, setError] = useState<string | null>(null);
+  const [errorRef, setError] = useLatestError();
 
   const getAll = async (params?: { search?: string; page?: number; limit?: number }): Promise<GetProjectStatusesResponse | null> => {
     try {
@@ -186,6 +187,8 @@ export function useProjectStatuses() {
     reorder,
     delete: deleteProjectStatus,
     loading,
-    error,
+    get error() {
+      return errorRef.current;
+    },
   };
 }

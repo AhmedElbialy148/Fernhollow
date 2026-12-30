@@ -1,5 +1,6 @@
 'use client'
 
+import { badgeTextColor } from '@/components/design/colored-badge'
 import React, { useCallback, useMemo, useState } from 'react'
 import { FilteringWrapper } from '@/features/filtering-wrapper-multi-display/filtering-wrapper'
 import type { TableColumn } from '@/features/filtering-wrapper-multi-display/types'
@@ -143,7 +144,7 @@ function buildColumns(
         {
           className:
             'inline-flex items-center px-2 py-0.5 rounded text-xs font-medium border border-foreground/10',
-          style: { backgroundColor: bg, color: fg },
+          style: { backgroundColor: bg, color: badgeTextColor(bg, fg) },
         },
         'Badge'
       )

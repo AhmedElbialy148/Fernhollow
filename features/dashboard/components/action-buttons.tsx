@@ -17,6 +17,7 @@ interface ActionButtonsProps {
   quickbooksUrl?: string
   buildertrendUrl?: string
   onExportPDF: () => void
+  exportDisabled?: boolean
 }
 
 export default function ActionButtons({ 
@@ -24,6 +25,7 @@ export default function ActionButtons({
   quickbooksUrl, 
   buildertrendUrl,
   onExportPDF,
+  exportDisabled,
 }: ActionButtonsProps) {
   return (
     <div className="hidden md:flex md:flex-wrap md:justify-end gap-2 w-full lg:w-auto relative">
@@ -140,12 +142,13 @@ export default function ActionButtons({
       )}
       <PrimaryButton
         onClick={onExportPDF}
+        disabled={exportDisabled}
         className="cursor-pointer transition-all duration-200 mt-2 lg:mt-0"
         variant="primary" buttonClassName="whitespace-nowrap"
         size="default"
         icon={Download}
         iconPosition="right"
-        title="Export screenshot as PDF"
+        title="Print the dashboard or save it as a PDF"
       >
         Export as PDF
       </PrimaryButton>

@@ -1,6 +1,7 @@
 'use client';
 
 import { useState } from 'react';
+import { useLatestError } from './useLatestError';
 import { User } from '@/lib/types';
 import { buildQueryParams } from '@/lib/utils';
 import type { FilterUniqueValuesMap } from '@/features/filtering-wrapper-multi-display/types';
@@ -41,7 +42,7 @@ interface CreateUserData {
 
 export function useUsers() {
   const [loading, setLoading] = useState(false);
-  const [error, setError] = useState<string | null>(null);
+  const [errorRef, setError] = useLatestError();
 
   const getAll = async (params?: GetUsersParams): Promise<GetUsersResponse | null> => {
     try {
@@ -178,7 +179,9 @@ export function useUsers() {
     update,
     delete: deleteUser,
     loading,
-    error,
+    get error() {
+      return errorRef.current;
+    },
   };
 }
 

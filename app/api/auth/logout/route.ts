@@ -10,7 +10,9 @@ import { NextResponse, type NextRequest } from "next/server";
 export async function POST(request: NextRequest) {
   try {
     const supabase = await createClient();
-    await supabase.auth.signOut();
+    // Only this browser's session. The default ends every session of the account, and demo
+    // visitors share accounts.
+    await supabase.auth.signOut({ scope: "local" });
 
     // Ensure the auth cookie is cleared on the response we return.
     // signOut() triggers setAll(), but the response we return must include the cleared cookie.

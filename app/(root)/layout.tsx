@@ -29,22 +29,22 @@ function LayoutContent({ children, user }: { children: React.ReactNode; user: Us
   }, [setIsSidebarOpen])
 
   return (
-    <div className='relative flex flex-row w-full min-w-0 h-screen overflow-hidden'>
+    <div className='relative flex flex-row w-full min-w-0 h-screen overflow-hidden print:block print:h-auto print:overflow-visible'>
 
         {/* <div className='absolute inset-0 login-background-light dark:hidden z-0 left-[30%] blur-3xl opacity-40 lg:opacity-70'></div> */}
         <div
           aria-hidden
-          className='pointer-events-none absolute inset-0 z-0 block main-background opacity-25 dark:opacity-15'
+          className='pointer-events-none absolute inset-0 z-0 block main-background opacity-25 dark:opacity-15 print:hidden'
         />
         
       {/* Affects right side width on expand/collapse */}
-        <aside className='h-full flex-shrink-0'>
+        <aside className='h-full flex-shrink-0 print:hidden'>
           <SidebarHeader user={user} />
         </aside>
 
       {/* Main content
       Header always visible, the main content is scrollable */}
-      <main className='relative flex min-w-0 flex-1 overflow-hidden'>
+      <main className='relative flex min-w-0 flex-1 overflow-hidden print:block print:overflow-visible'>
         {children}
       </main>
     </div>

@@ -326,10 +326,10 @@ export default function DashboardContent({
   // Full variant — admin view
   //////////////////////////////////////////////////////////////////////////
   return (
-    <div className="w-full border border-transparent min-h-full flex flex-col gap-8">
+    <div className="w-full border border-transparent min-h-full flex flex-col gap-8 print:block print:space-y-6">
       {/* Row 1: Health score cards (2/3) + Risk Notifications (1/3) */}
-      <div className='grid grid-cols-1 xl:grid-cols-3 w-full gap-2'>
-        <div className="flex flex-col items-start justify-start col-span-1 xl:col-span-2 border border-transparent">
+      <div className='grid grid-cols-1 xl:grid-cols-3 w-full gap-2 print:grid-cols-3 print:break-inside-avoid'>
+        <div className="flex flex-col items-start justify-start col-span-1 xl:col-span-2 print:col-span-2 border border-transparent">
           Health
           <ScoreCardsContainer config={{ cards: healthCards }} />
         </div>
@@ -354,11 +354,12 @@ export default function DashboardContent({
       </div>
 
       {/* Row 2: Pie charts 50/50 */}
-      <div className='flex flex-col items-start justify-start w-full'>
+      <div className='flex flex-col items-start justify-start w-full print:break-inside-avoid'>
         <div className='mb-2 lg:mb-4 flex flex-wrap items-center justify-between gap-2'>
           <h3 className='text-sm font-semibold text-foreground/80'>Portfolio Composition</h3>
+          <span className='hidden print:inline text-xs text-foreground/60'>{byValue ? 'By amount (ARV)' : 'By count'}</span>
           {/* By number vs by value — the same buckets counted or summed by ARV. */}
-          <div className='inline-flex rounded-md border border-foreground/20 overflow-hidden'>
+          <div className='inline-flex rounded-md border border-foreground/20 overflow-hidden print:hidden'>
             {([
               { mode: 'count' as const, label: 'By count', hint: 'Share by number of projects' },
               { mode: 'value' as const, label: 'By amount', hint: 'Share by ARV' },
@@ -380,7 +381,7 @@ export default function DashboardContent({
             ))}
           </div>
         </div>
-        <div className='grid grid-cols-1 xl:grid-cols-2 w-full gap-2'>
+        <div className='grid grid-cols-1 xl:grid-cols-2 w-full gap-2 print:grid-cols-2'>
           <div className='flex items-center justify-center xl:h-[400px] rounded-xl border border-foreground/5 p-3'>
             <PieChartContainer title="By Status" data={lifecyclePhaseData} legendPosition="right" formatLegendValue={formatCompositionValue} />
           </div>
@@ -391,7 +392,7 @@ export default function DashboardContent({
       </div>
 
       {/* Row 3: Leverage & Equity bar chart */}
-      <div className='flex flex-col items-start justify-start h-[300px] md:h-[400px] 2xl:h-[400px] '>
+      <div className='flex flex-col items-start justify-start h-[300px] md:h-[400px] 2xl:h-[400px] print:!h-auto print:break-inside-avoid'>
         <h3
           className='text-sm font-semibold text-foreground/80 mb-2'
           title={'Leverage = bank loan + investor principal + unpaid accrued interest. '
@@ -417,6 +418,7 @@ export default function DashboardContent({
       </div> */}
 
       {/* Right Slider for Risk Notification Details */}
+      <div className='print:hidden'>
       <RightSlider
         isOpen={isSliderOpen}
         onClose={() => { setIsSliderOpen(false); setSelectedRisk(null) }}
@@ -441,6 +443,7 @@ export default function DashboardContent({
           )}
         </div>
       </RightSlider>
+      </div>
     </div>
   )
 }

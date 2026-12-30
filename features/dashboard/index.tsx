@@ -18,12 +18,10 @@
 
 'use client'
 
-import React, { useMemo, useState, Suspense } from 'react'
+import React, { useMemo, Suspense } from 'react'
 import PageHeader from '@/components/layout/page-header'
 import { useAppSelector } from '@/lib/store/hooks'
 import { isInternalLimitedDashboard } from '@/lib/utils'
-import { FileText } from 'lucide-react'
-import InstructionsModalListings from '@/components/design/InstructionsModalListings'
 
 // TanStack Query plumbing
 import {
@@ -44,6 +42,7 @@ import type { SearchConfig } from '@/features/filters-param/filtering-feature/co
 
 // Feature components
 import ActionButtons from './components/action-buttons'
+import PrintHeader from './components/print-header'
 import DashboardContent from './dashboard-content'
 import { Loading } from '@/components/ui/loading'
 
@@ -124,35 +123,29 @@ function DashboardPageContent() {
   )
 
   //////////////////////////////////////////////////////////////////////////
-  // Export PDF modal state
-  //////////////////////////////////////////////////////////////////////////
-  const [showExportPDFModal, setShowExportPDFModal] = useState(false)
-
-  const handleExportPDF = () => {
-    setShowExportPDFModal(true)
-  }
-
-  //////////////////////////////////////////////////////////////////////////
   // Render
   //////////////////////////////////////////////////////////////////////////
   return (
-    <div className='flex-1 flex flex-col h-[100svh] w-full min-w-0 overflow-hidden relative'>
+    <div className='flex-1 flex flex-col h-[100svh] w-full min-w-0 overflow-hidden relative dashboard-print print:block print:h-auto print:overflow-visible'>
       {/* Fixed header */}
       <header className='absolute top-0 left-0 w-full lg:w-[calc(100%)] flex flex-col md:flex-row gap-4 p-4 border-b border-tertiary/10 items-center justify-between flex-shrink-0
-      bg-background/20 backdrop-blur-sm z-[50]'>
+      bg-background/20 backdrop-blur-sm z-[50] print:hidden'>
         <PageHeader />
         <ActionButtons
           appfolioUrl="https://appfolio.com"
           quickbooksUrl="https://quickbooks.intuit.com"
           buildertrendUrl="https://buildertrend.net"
-          onExportPDF={handleExportPDF}
+          onExportPDF={() => window.print()}
+          exportDisabled={isLoading || !summary}
         />
       </header>
 
       {/* Scrollable body */}
-      <div className='flex-1 overflow-y-auto flex flex-col pb-0 min-w-0 pt-[70px] md:pt-[150px] lg:pt-[90px] w-full'>
+      <div className='flex-1 overflow-y-auto flex flex-col pb-0 min-w-0 pt-[70px] md:pt-[150px] lg:pt-[90px] w-full print:block print:overflow-visible print:!pt-0'>
+        <PrintHeader filters={activeFilters} />
+
         {/* Filter dropdowns */}
-        <div className='px-4 pt-4'>
+        <div className='px-4 pt-4 print:hidden'>
           <Suspense fallback={<div className="h-9 w-full rounded-md border bg-muted animate-pulse" />}>
             <FiltersHeader
               filters={filterConfigs}
@@ -163,7 +156,7 @@ function DashboardPageContent() {
         </div>
 
         {/* Dashboard content */}
-        <div className='h-full w-full pr-2 pt-2 min-w-0 p-2'>
+        <div className='h-full w-full pr-2 pt-2 min-w-0 p-2 print:h-auto print:p-0'>
           {isLoading ? (
             <Loading message="Loading dashboard..." size="md" />
           ) : (
@@ -174,25 +167,6 @@ function DashboardPageContent() {
           )}
         </div>
       </div>
-
-      {/* Export PDF modal */}
-      {showExportPDFModal && (
-        <InstructionsModalListings
-          height='h-screen lg:h-fit'
-          showInstructionsModal={showExportPDFModal}
-          setShowInstructionsModal={setShowExportPDFModal}
-          headerText="Export Dashboard to PDF"
-          descriptionText="Generate a PDF report of your dashboard data with current filters and settings applied."
-          icon={<FileText className="w-full h-full text-foreground/10" />}
-        >
-          <div className="text-sm text-foreground/70 dark:text-foreground/50 mt-4">
-            <p>The PDF export will include:</p>
-            <ul className="list-disc list-inside mt-2 space-y-1 ml-2">
-              <li>Portfolio performance timeline</li>
-            </ul>
-          </div>
-        </InstructionsModalListings>
-      )}
     </div>
   )
 }

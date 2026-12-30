@@ -1,6 +1,7 @@
 'use client';
 
 import { useState } from 'react';
+import { useLatestError } from './useLatestError';
 import { Allocation, Project } from '@/lib/types';
 import { buildQueryParams } from '@/lib/utils';
 import type { UniqueValueItem } from '@/features/filtering-wrapper-multi-display/types';
@@ -108,7 +109,7 @@ export interface ProjectManualSortUpdate {
 
 export function useProjects() {
   const [loading, setLoading] = useState(false);
-  const [error, setError] = useState<string | null>(null);
+  const [errorRef, setError] = useLatestError();
 
   const getAll = async (params?: GetAllParams): Promise<GetAllResponse | null> => {
     try {
@@ -319,7 +320,9 @@ export function useProjects() {
     reorderManualSort,
     delete: deleteProject,
     loading,
-    error,
+    get error() {
+      return errorRef.current;
+    },
   };
 }
 

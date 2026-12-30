@@ -18,6 +18,7 @@
 
 'use client'
 
+import { badgeTextColor } from '@/components/design/colored-badge'
 import { useState, useRef, useEffect, useCallback } from 'react'
 import { LucideIcon, ChevronDown, Search, Check, X } from 'lucide-react'
 import { getNestedValue } from './utils/get-nested-value'
@@ -448,7 +449,7 @@ export default function DropdownSelect({
             className="inline-flex items-center px-3 py-1 rounded-full text-[13px] font-medium truncate shrink"
             style={{
               backgroundColor: selectedItems[0].color_bg || 'var(--tertiary)',
-              color: selectedItems[0].color_text || '#000000',
+              color: badgeTextColor(selectedItems[0].color_bg, selectedItems[0].color_text),
             }}
             title={selectedItems[0].label}
           >
@@ -624,7 +625,7 @@ export default function DropdownSelect({
                         className={`inline-flex items-center px-3 py-1 rounded-full text-[13px] font-medium truncate ${getLabelClassName ? getLabelClassName(item) : ''}`}
                         style={{
                           backgroundColor: item.color_bg || 'var(--tertiary)',
-                          color: item.color_text || '#000000',
+                          color: badgeTextColor(item.color_bg, item.color_text),
                         }}
                         title={item.label}
                       >

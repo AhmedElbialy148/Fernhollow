@@ -22,6 +22,18 @@ import React from 'react'
  */
 export const DEFAULT_BADGE_TEXT = 'hsl(var(--foreground))'
 
+/** Colours stored as "default black", as opposed to ones an admin picked. */
+const DEFAULT_BLACKS = new Set(['#000000', '#111827'])
+
+/**
+ * Text colour for a badge drawn with inline styles. Black is the right default on a coloured
+ * pill, but with no background the text sits on the page and must follow the theme.
+ */
+export function badgeTextColor(bg?: string | null, fg?: string | null): string {
+  const text = fg?.trim() || '#000000'
+  return bg?.trim() === 'transparent' && DEFAULT_BLACKS.has(text) ? DEFAULT_BADGE_TEXT : text
+}
+
 /** Render plain text (no pill) when bg === 'transparent'; otherwise a colored pill. */
 export function renderColoredBadge(
   label: string,
@@ -33,7 +45,7 @@ export function renderColoredBadge(
   if (bg === 'transparent') {
     // No pill: the text sits on the page background, so it must follow the theme unless a
     // colour was explicitly configured.
-    const isDefault = fg === DEFAULT_BADGE_TEXT || fg === '#000000' || fg === '#111827'
+    const isDefault = fg === DEFAULT_BADGE_TEXT || DEFAULT_BLACKS.has(fg)
     return React.createElement(
       'span',
       {

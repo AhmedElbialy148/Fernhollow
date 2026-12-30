@@ -206,7 +206,7 @@ const [barSize, setBarSize] = useState<BarSizeMode>('25')
             onItemToggle={toggleDataset}
             hiddenIndices={hiddenDatasets}
           />
-          <label className="flex items-center gap-2 text-xs text-muted-foreground shrink-0">
+          <label className="flex items-center gap-2 text-xs text-muted-foreground shrink-0 print:hidden">
             <span className="whitespace-nowrap">Show</span>
             <select
               value={barSize}

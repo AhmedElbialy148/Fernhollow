@@ -22,6 +22,7 @@ export function getProjectAllocationsTableColumns(): SimpleTableColumn<Allocatio
           text: row.investor_org?.color_text,
         }),
         defaultBg: 'hsl(var(--tertiary))',
+        defaultText: '#000000',
       },
     },
     {

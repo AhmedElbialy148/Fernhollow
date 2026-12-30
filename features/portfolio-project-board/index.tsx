@@ -532,7 +532,7 @@ const Index = () => {
         description={
           deleteConfirmError ?? (
             <>
-              Delete &quot;{selectedProject?.address ?? selectedProject?.id}&quot;? This cannot be undone.
+              Delete &quot;{(typeof selectedProject?.address === 'object' ? selectedProject.address?.label : selectedProject?.address) ?? selectedProject?.id}&quot;? This cannot be undone.
             </>
           )
         }

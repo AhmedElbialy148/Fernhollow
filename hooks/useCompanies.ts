@@ -1,6 +1,7 @@
 'use client';
 
 import { useState } from 'react';
+import { useLatestError } from './useLatestError';
 import { Company } from '@/lib/types';
 import { buildQueryParams } from '@/lib/utils';
 
@@ -29,7 +30,7 @@ export type DeleteCompanyResult =
 
 export function useCompanies() {
   const [loading, setLoading] = useState(false);
-  const [error, setError] = useState<string | null>(null);
+  const [errorRef, setError] = useLatestError();
 
   const getAll = async (params?: { search?: string; page?: number; limit?: number }): Promise<GetCompaniesResponse | null> => {
     try {
@@ -170,6 +171,8 @@ export function useCompanies() {
     update,
     delete: deleteCompany,
     loading,
-    error,
+    get error() {
+      return errorRef.current;
+    },
   };
 }

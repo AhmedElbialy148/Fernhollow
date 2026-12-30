@@ -1,6 +1,7 @@
 'use client';
 
 import { useState } from 'react';
+import { useLatestError } from './useLatestError';
 import type { Org } from '@/lib/types';
 
 export type RealtorWithAdmin = Org & {
@@ -19,7 +20,7 @@ export type DeleteRealtorResult =
 
 export function useRealtors() {
   const [loading, setLoading] = useState(false);
-  const [error, setError] = useState<string | null>(null);
+  const [errorRef, setError] = useLatestError();
 
   const getOne = async (id: string): Promise<RealtorWithAdmin | null> => {
     try {
@@ -94,6 +95,8 @@ export function useRealtors() {
     update,
     delete: deleteRealtor,
     loading,
-    error,
+    get error() {
+      return errorRef.current;
+    },
   };
 }

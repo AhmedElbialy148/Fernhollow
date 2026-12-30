@@ -24,7 +24,17 @@ To use the app with editing enabled, leave demo mode off, set `SEED_USER_PASSWOR
 
 ## Hosting the demo
 
-Set the variables above in your host with `NEXT_PUBLIC_DEMO_MODE=true`. In Supabase, turn off public sign-ups. Seed dates are relative to the day you run the seed, so run `npm run db:seed -- --reset` now and then to keep "expiring soon" current.
+Set the variables above in your host with `NEXT_PUBLIC_DEMO_MODE=true`. In Supabase, turn off public sign-ups.
+
+### Reset the demo data daily
+
+Demo mode refuses every write on the server, so visitors cannot change the data. `.github/workflows/reset-demo.yml` still reseeds it once a day, as a safety net and because seed dates are relative to the day the seed runs. It needs three repository secrets (Settings → Secrets and variables → Actions):
+
+- `DIRECT_URL`: the Session pooler string
+- `SUPABASE_URL`: same value as `NEXT_PUBLIC_SUPABASE_URL`
+- `SUPABASE_SECRET_KEY`
+
+`DIRECT_URL` and `SUPABASE_SECRET_KEY` give full access to the database. Store them only as secrets, and only for a database that holds nothing but demo data.
 
 ### Keep the free database awake
 
