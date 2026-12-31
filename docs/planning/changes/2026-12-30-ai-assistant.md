@@ -103,6 +103,10 @@ Also fixed: `GET` and `PUT /api/transactions/[id]` always failed, because they j
 
 Rollback is a revert. No schema change.
 
+## Graph view (2026-12-31)
+
+`lib/assistant/trace.ts` turns LangGraph's task stream into steps; `features/assistant/graph-layout.ts` places the nodes; `graph-view.tsx` draws them. Middleware nodes, which only count model calls, are left out. What went in and out of a node is cut at 4,000 characters and is never more than the user's own access allows. Tests: `tests/assistant-graph.test.ts`.
+
 ## Decisions
 
-D-01 to D-13 in [the register](../../decisions/README.md). Open: D-05.
+D-01 to D-14 in [the register](../../decisions/README.md). Open: D-05.

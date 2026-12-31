@@ -6,12 +6,14 @@ import { ChatGoogle } from "@langchain/google/node";
 import { createAgent, createMiddleware, modelCallLimitMiddleware } from "langchain";
 import { CHANGE_TOOLS } from "./change-tools";
 import { ASSISTANT_TOOLS } from "./tools";
+import { createTracer, type GraphTask } from "./trace";
 import type { AssistantEvent, ChangeOutcome, ChatMessage, ProposedChange } from "./types";
 
 const DEFAULT_MODEL = "gemini-3.5-flash-lite";
 const MAX_MODEL_CALLS = 8;
 
 const LABELS = new Map([...ASSISTANT_TOOLS, ...CHANGE_TOOLS].map((t) => [t.name, t.label]));
+const labelOf = (tool: string) => LABELS.get(tool) ?? "Looking something up";
 
 const CHECK_THE_CARD = "Please check the details, then confirm or cancel.";
 const NO_ANSWER = "I couldn't work that out. Try asking about one property, investor or month at a time.";
@@ -100,6 +102,8 @@ export interface RunAssistantInput {
   messages: ChatMessage[];
   orgNames: string[];
   isInternal: boolean;
+  /** Also yield each graph node as it starts and finishes, with what went in and out. */
+  trace?: boolean;
   signal?: AbortSignal;
 }
 
@@ -118,13 +122,17 @@ export async function* runAssistant(input: RunAssistantInput): AsyncGenerator<As
 
   const stream = await agent.stream(
     { messages: toModelMessages(input.messages) },
-    { streamMode: ["updates", "messages"], signal: input.signal, recursionLimit: 60 },
+    { streamMode: ["updates", "messages", "tasks"], signal: input.signal, recursionLimit: 60 },
   );
 
+  const toStep = createTracer(labelOf);
   let answered = false;
   let proposed = false;
   for await (const [mode, chunk] of stream) {
-    if (mode === "messages") {
+    if (mode === "tasks") {
+      const step = input.trace && toStep(chunk as GraphTask);
+      if (step) yield { type: "step", step };
+    } else if (mode === "messages") {
       const [message, metadata] = chunk;
       if (metadata.langgraph_node !== "model_request" || !message.text) continue;
       answered = true;
@@ -140,7 +148,7 @@ export async function* runAssistant(input: RunAssistantInput): AsyncGenerator<As
         if (!AIMessage.isInstance(message) || !message.tool_calls?.length) continue;
         // Anything said before a tool call was not the answer.
         answered = false;
-        for (const call of message.tool_calls) yield { type: "tool", label: LABELS.get(call.name) ?? "Looking something up" };
+        for (const call of message.tool_calls) yield { type: "tool", label: labelOf(call.name) };
       }
     }
   }

@@ -216,3 +216,18 @@
     max-height: 100% !important;
   }
 }
+
+/* Moving dashes on the running edge of the assistant's graph. */
+.graph-edge-running {
+  stroke-dasharray: 5 4;
+}
+@media (prefers-reduced-motion: no-preference) {
+  .graph-edge-running {
+    animation: graph-edge-flow 0.6s linear infinite;
+  }
+}
+@keyframes graph-edge-flow {
+  to {
+    stroke-dashoffset: -9;
+  }
+}

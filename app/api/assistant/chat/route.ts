@@ -97,6 +97,7 @@ export const POST = defineRoute({
       messages: parsed.data.messages,
       orgNames: principal.orgMemberships.map((m) => m.org.name),
       isInternal: principal.isInternal,
+      trace: DEMO_MODE || principal.isInternal,
       signal: AbortSignal.any([request.signal, timeLimit]),
     });
 

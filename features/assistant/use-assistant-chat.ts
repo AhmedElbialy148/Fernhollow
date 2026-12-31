@@ -10,6 +10,7 @@ import {
   type ChangeOutcome,
   type ChatMessage,
   type ProposedChange,
+  type TraceStep,
 } from '@/lib/assistant/types'
 
 export interface TurnChange {
@@ -24,6 +25,8 @@ export interface AssistantTurn {
   question: string
   answer: string
   changes: TurnChange[]
+  /** What the assistant's graph did, in order. Empty for users who may not see it. */
+  steps: TraceStep[]
   error: string | null
 }
 
@@ -46,6 +49,12 @@ function toHistory(turns: AssistantTurn[]): ChatMessage[] {
       },
     ])
     .slice(-(MAX_HISTORY_MESSAGES - 1))
+}
+
+/** Add a step that started, or replace it when it finished. */
+function withStep(steps: TraceStep[], step: TraceStep): TraceStep[] {
+  const isKnown = steps.some((s) => s.id === step.id)
+  return isKnown ? steps.map((s) => (s.id === step.id ? step : s)) : [...steps, step]
 }
 
 async function* readEvents(body: ReadableStream<Uint8Array>): AsyncGenerator<AssistantEvent> {
@@ -114,7 +123,7 @@ export function useAssistantChat(onDataChanged: () => void) {
         setTurns((all) => all.map((turn) => (turn.id === id ? { ...turn, ...change(turn) } : turn)))
 
       const messages: ChatMessage[] = [...toHistory(turns), { role: 'user', content: question }]
-      setTurns((all) => [...all, { id, question, answer: '', changes: [], error: null }])
+      setTurns((all) => [...all, { id, question, answer: '', changes: [], steps: [], error: null }])
       setActivity('Thinking')
 
       try {
@@ -140,6 +149,7 @@ export function useAssistantChat(onDataChanged: () => void) {
           else if (event.type === 'error') update(() => ({ error: event.message }))
           else if (event.type === 'change')
             update((turn) => ({ changes: [...turn.changes, { change: event.change, status: 'waiting' }] }))
+          else if (event.type === 'step') update((turn) => ({ steps: withStep(turn.steps, event.step) }))
           else {
             update(() => ({ answer: '' }))
             setActivity(event.label)
@@ -148,6 +158,10 @@ export function useAssistantChat(onDataChanged: () => void) {
       } catch {
         if (!controller.signal.aborted) update(() => ({ error: GENERIC_ERROR }))
       } finally {
+        // Nodes still running when the turn ended were stopped or cut off.
+        update((turn) => ({
+          steps: turn.steps.map((step) => (step.status === 'running' ? { ...step, status: 'stopped' } : step)),
+        }))
         if (request.current === controller) {
           request.current = null
           setActivity(null)

@@ -1,13 +1,17 @@
 'use client'
 
 import React, { useEffect, useRef, useState } from 'react'
-import { ArrowUp, MessageCircle, Mic, Plus, Square } from 'lucide-react'
+import { ArrowUp, MessageCircle, Mic, Plus, Square, Workflow } from 'lucide-react'
 import RightSlider from '@/components/design/right-slider'
 import { MAX_QUESTION_CHARS } from '@/lib/assistant/types'
+import { DEMO_MODE } from '@/lib/demo'
+import { useAppSelector } from '@/lib/store/hooks'
+import { isInternal } from '@/lib/utils'
 import AnswerMarkdown from './answer-markdown'
 import ChangeCard from './change-card'
+import GraphView from './graph-view'
 import StarterQuestions from './starter-questions'
-import { useAssistantChat } from './use-assistant-chat'
+import { useAssistantChat, type AssistantTurn } from './use-assistant-chat'
 import { useSpeechInput } from './use-speech-input'
 
 /**
@@ -18,6 +22,10 @@ import { useSpeechInput } from './use-speech-input'
 export default function Assistant({ onDataChanged }: { onDataChanged: () => void }) {
   const [isOpen, setIsOpen] = useState(false)
   const [draft, setDraft] = useState('')
+  const [view, setView] = useState<'chat' | 'graph'>('chat')
+  /** The chat endpoint applies the same rule before it sends any steps. */
+  const isStaff = isInternal(useAppSelector((state) => state.user.user))
+  const canSeeGraph = DEMO_MODE || isStaff
   const { turns, activity, ask, decide, stop, clear } = useAssistantChat(onDataChanged)
   /** What was typed before listening started. Speech is added after it. */
   const typedDraft = useRef('')
@@ -34,7 +42,7 @@ export default function Assistant({ onDataChanged }: { onDataChanged: () => void
 
   useEffect(() => {
     endRef.current?.scrollIntoView({ block: 'end' })
-  }, [turns, activity])
+  }, [turns, activity, view])
 
   const toggleSpeech = () => {
     if (speech.isListening) return speech.stop()
@@ -63,6 +71,18 @@ export default function Assistant({ onDataChanged }: { onDataChanged: () => void
     inputRef.current?.focus()
   }
 
+  const renderChanges = (turn: AssistantTurn) =>
+    turn.changes.map((item) => (
+      <ChangeCard
+        key={item.change.id}
+        item={item}
+        onDecide={(isConfirmed) => {
+          void decide(item.change, isConfirmed)
+          inputRef.current?.focus()
+        }}
+      />
+    ))
+
   return (
     <div className='print:hidden' onKeyDown={(e) => e.key === 'Escape' && isOpen && close()}>
       <button
@@ -89,7 +109,36 @@ export default function Assistant({ onDataChanged }: { onDataChanged: () => void
       >
         {isOpen && (
           <div className='flex min-h-full flex-col text-sm'>
-            <div className='flex-1 space-y-6 p-4' role='log' aria-live='polite' aria-busy={activity !== null}>
+            {canSeeGraph && (
+              <div role='group' aria-label='View' className='sticky top-0 z-10 flex gap-1 border-b border-border bg-background p-2'>
+                {(['chat', 'graph'] as const).map((name) => (
+                  <button
+                    key={name}
+                    type='button'
+                    aria-pressed={view === name}
+                    onClick={() => setView(name)}
+                    className={`flex flex-1 items-center justify-center gap-2 rounded-md px-3 py-1.5 font-medium transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring ${
+                      view === name ? 'bg-foreground/10' : 'text-muted-foreground hover:text-foreground'
+                    }`}
+                  >
+                    {name === 'chat' ? <MessageCircle size={14} aria-hidden /> : <Workflow size={14} aria-hidden />}
+                    {name === 'chat' ? 'Chat' : 'Graph'}
+                  </button>
+                ))}
+              </div>
+            )}
+
+            {canSeeGraph && view === 'graph' && (
+              <GraphView turns={turns} isRunning={activity !== null} renderChanges={renderChanges} />
+            )}
+
+            <div
+              hidden={canSeeGraph && view === 'graph'}
+              className='flex-1 space-y-6 p-4'
+              role='log'
+              aria-live='polite'
+              aria-busy={activity !== null}
+            >
               {turns.length === 0 && <StarterQuestions onPick={send} />}
 
               {turns.map((turn, index) => {
@@ -100,16 +149,7 @@ export default function Assistant({ onDataChanged }: { onDataChanged: () => void
                       {turn.question}
                     </p>
                     {/* Above the answer, so that the buttons do not move while it is being written. */}
-                    {turn.changes.map((item) => (
-                      <ChangeCard
-                        key={item.change.id}
-                        item={item}
-                        onDecide={(isConfirmed) => {
-                          void decide(item.change, isConfirmed)
-                          inputRef.current?.focus()
-                        }}
-                      />
-                    ))}
+                    {renderChanges(turn)}
                     {turn.answer && (
                       <div className='break-words leading-relaxed'>
                         <AnswerMarkdown text={turn.answer} />

@@ -43,10 +43,26 @@ export const MAX_QUESTION_CHARS = 2000;
 export const MAX_ANSWER_CHARS = 12_000;
 export const MAX_HISTORY_MESSAGES = 13;
 
+/** One run of a graph node: a call to the model, or one tool. */
+export interface TraceStep {
+  id: string;
+  kind: "model" | "tool";
+  /** The tool's name, or "model". */
+  name: string;
+  label: string;
+  /** "stopped" is set by the chat panel when a turn ends early. */
+  status: "running" | "done" | "failed" | "stopped";
+  ms?: number;
+  input?: string;
+  output?: string;
+}
+
 /** One line of the newline-delimited JSON stream. */
 export type AssistantEvent =
   | { type: "text"; text: string }
   /** The model started a tool; text sent before it was not the answer. */
   | { type: "tool"; label: string }
   | { type: "change"; change: ProposedChange }
+  /** Sent when a node starts, and again with the same id when it finishes. */
+  | { type: "step"; step: TraceStep }
   | { type: "error"; message: string };
