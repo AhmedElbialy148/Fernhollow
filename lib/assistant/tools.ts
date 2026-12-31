@@ -1,17 +1,17 @@
 /**
- * The assistant's tools, one per read API.
+ * The assistant's read tools, one per read API. Tools that change data are in change-tools.ts.
  *
  * A tool calls the existing route handler in process, inside the user's own request. The
  * route's guards and row scoping therefore decide what the user may see, exactly as they do
  * for the UI. Do not query the database from here.
  */
-import { NextRequest } from "next/server";
 import { tool, type StructuredToolInterface } from "@langchain/core/tools";
 import { z } from "zod";
 import { ModuleKey } from "@/lib/constants";
 import { hasModulePermission } from "@/lib/utils";
 import type { ModulePermissions } from "@/lib/types";
 import type { NextRouteHandler } from "@/shared/api/types";
+import { callApi, isoDate, recordId as id, type ApiCall, type Query, type ToolArgs } from "./api-call";
 import { shapeResult } from "./shape-result";
 
 import { GET as getDashboard } from "@/app/api/dashboard/route";
@@ -38,19 +38,6 @@ import { GET as getUser } from "@/app/api/users/[id]/route";
 import { GET as getMe } from "@/app/api/users/me/route";
 import { GET as getRoles } from "@/app/api/roles/route";
 
-/** Already validated by the tool's schema before `call` runs. */
-// eslint-disable-next-line @typescript-eslint/no-explicit-any
-type ToolArgs = Record<string, any>;
-type Query = Record<string, string | number | string[] | undefined>;
-
-interface ApiCall {
-  handler: NextRouteHandler;
-  /** Path under /api, for logs and URL parsing. */
-  path: string;
-  id?: string;
-  query?: Query;
-}
-
 interface AssistantTool {
   name: string;
   /** Shown in the chat while the tool runs. */
@@ -63,8 +50,6 @@ interface AssistantTool {
   call: (args: ToolArgs) => ApiCall;
 }
 
-const id = (of: string) => z.uuid().describe(`${of} id, taken from another tool's result`);
-const isoDate = z.string().regex(/^\d{4}-\d{2}-\d{2}$/);
 const paging = {
   page: z.number().int().min(1).optional(),
   limit: z.number().int().min(1).max(50).optional().describe("Rows per page, default 20"),
@@ -412,22 +397,8 @@ export const ASSISTANT_TOOLS: AssistantTool[] = [
   },
 ];
 
-const LABELS = new Map(ASSISTANT_TOOLS.map((t) => [t.name, t.label]));
-
-export function toolLabel(name: string): string {
-  return LABELS.get(name) ?? "Looking something up";
-}
-
-async function runApiCall({ handler, path, id: recordId, query = {} }: ApiCall, dropKeys?: string[]): Promise<string> {
-  const url = new URL(`/api/${path}`, "http://assistant.internal");
-  for (const [key, value] of Object.entries(query)) {
-    if (value !== undefined && value !== "") url.searchParams.set(key, String(value));
-  }
-
-  // GET only: tools must not be able to change data.
-  const response = await handler(new NextRequest(url, { method: "GET" }), {
-    params: Promise.resolve(recordId ? { id: recordId } : ({} as Record<string, string>)),
-  });
+async function runApiCall(call: ApiCall, dropKeys?: string[]): Promise<string> {
+  const response = await callApi(call);
 
   if (response.status === 401 || response.status === 403) {
     return JSON.stringify({ error: "The user does not have access to this information." });

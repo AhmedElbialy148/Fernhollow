@@ -106,8 +106,7 @@ export async function loadUserContext(
 
   let permissions: ModulePermissions = {};
   if (includePermissions) {
-    const roleIds = org_memberships.map((m) => m.role_id);
-    permissions = await fetchModulePermissions(db, roleIds);
+    permissions = await fetchModulePermissions(db, org_memberships);
   }
 
   return {
@@ -234,7 +233,6 @@ export async function createUserWithOrgMembership(
     .eq("id", userId)
     .single();
   if (userFetchError || !userRow) {
-    const permissions = await fetchModulePermissions(db, [role_id]);
     return {
       ok: true,
       user: {
@@ -246,7 +244,7 @@ export async function createUserWithOrgMembership(
         created_at: new Date().toISOString(),
         updated_at: new Date().toISOString(),
         org_memberships: [],
-        permissions,
+        permissions: {},
       },
     };
   }
@@ -264,10 +262,7 @@ export async function createUserWithOrgMembership(
     org: m.orgs ?? { id: "", name: "", org_types: [] },
     role: m.roles ?? { id: "", name: "", key: "" },
   }));
-  const permissions = await fetchModulePermissions(
-    db,
-    org_memberships.map((m) => m.role_id),
-  );
+  const permissions = await fetchModulePermissions(db, org_memberships);
   const user: UserWithMemberships = {
     ...userRow,
     avatar: userRow.avatar ?? null,

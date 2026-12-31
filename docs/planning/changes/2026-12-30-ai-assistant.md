@@ -1,8 +1,8 @@
-# Change plan: AI assistant, phase 1 (answers questions)
+# Change plan: AI assistant
 
 Request: "add an ai chat assistant in the app. the user can ask it questions regarding their properties and other data [...] a simple react agent. each api that a user can do will have a corresponding tool".
-Status: approved by the owner on 2026-12-30 (read-only phase); built on 2026-12-30, not yet committed.
-Ceremony: lightweight. One outcome, no schema change, additive API. Phase 2 (tools that change data) gets its own plan.
+Status: approved by the owner on 2026-12-30 (read-only phase); built on 2026-12-30, committed in `d36ee61`. Phase 2 built on 2026-12-31, see the end.
+Ceremony: lightweight. One outcome, no schema change, additive API. Phase 2 (tools that change data) is described at the end.
 
 ## Baseline (observed at 3994cdb)
 
@@ -69,6 +69,40 @@ These write routes check the module permission but not whether the row belongs t
 - Speech input (`features/assistant/use-speech-input.ts`). Text lands in the box and is never sent by itself.
 - Demo visitors can edit business data (D-08, D-09), tested in `tests/demo-mode.test.ts`. Phase 2 tools would therefore work in the demo.
 
+## Phase 2: changes (2026-12-31)
+
+The items under "Before phase 2" are fixed at their source: `fetchModulePermissions` ignores write rights from roles outside the internal org (D-11, `tests/staff-only-writes.test.ts`).
+
+```mermaid
+sequenceDiagram
+  participant U as User
+  participant B as Chat panel
+  participant A as Assistant
+  participant R as API route
+  U->>B: "Change the status of 9 Elm St"
+  B->>A: POST /api/assistant/chat
+  A->>R: GET the property and status (user's session)
+  A-->>B: Proposed change, nothing saved
+  B-->>U: Card with current and new values
+  alt Confirm
+    B->>R: PUT /api/projects/{id} (normal checks)
+    R-->>B: Saved, or the reason it was refused
+    B->>B: Open page loads its data again
+  else Cancel
+    B-->>U: Nothing was changed
+  end
+```
+
+- P1 Every write route has a change tool or a written reason (`tests/change-tools.test.ts`).
+- P2 (negative) The assistant's code imports no write handler and no database client.
+- P3 (negative) Someone who can only view is offered no change tools.
+- P4 The card shows names and current values read from the database, not from the model.
+- P5 The model learns what became of each proposal with the next question.
+
+Also fixed: `GET` and `PUT /api/transactions/[id]` always failed, because they joined tables that payments are not linked to.
+
+Rollback is a revert. No schema change.
+
 ## Decisions
 
-D-01 to D-10 in [the register](../../decisions/README.md). Open: D-05.
+D-01 to D-13 in [the register](../../decisions/README.md). Open: D-05.

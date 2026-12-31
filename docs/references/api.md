@@ -85,9 +85,9 @@ The API is co-hosted with the Next.js app under `app/api/`. Every route runs aut
 
 | Route | Methods | Purpose |
 |---|---|---|
-| `/api/assistant/chat` | POST | Answers a question about the caller's data. Body `{ messages: [{ role, content }] }`. Streams newline-delimited JSON events (`lib/assistant/types.ts`). Stores nothing, rate limited, 503 without `GOOGLE_API_KEY`. |
+| `/api/assistant/chat` | POST | Answers a question about the caller's data, or proposes a change that the browser sends to the normal route once the user confirms it. Body `{ messages: [{ role, content, changes? }] }`. Streams newline-delimited JSON events (`lib/assistant/types.ts`). Stores nothing, rate limited, 503 without `GOOGLE_API_KEY`. |
 
-A new GET route needs a tool in `lib/assistant/tools.ts`, or an entry in the exclusion list in `tests/assistant.test.ts`.
+A new GET route needs a tool in `lib/assistant/tools.ts`, or an entry in the exclusion list in `tests/assistant.test.ts`. A new write route needs one in `lib/assistant/change-tools.ts`, or an entry in the list in `tests/change-tools.test.ts`.
 
 ### Admin
 

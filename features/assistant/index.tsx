@@ -5,15 +5,20 @@ import { ArrowUp, MessageCircle, Mic, Plus, Square } from 'lucide-react'
 import RightSlider from '@/components/design/right-slider'
 import { MAX_QUESTION_CHARS } from '@/lib/assistant/types'
 import AnswerMarkdown from './answer-markdown'
+import ChangeCard from './change-card'
 import StarterQuestions from './starter-questions'
 import { useAssistantChat } from './use-assistant-chat'
 import { useSpeechInput } from './use-speech-input'
 
-/** Chat button and panel, available on every signed-in page. */
-export default function Assistant() {
+/**
+ * Chat button and panel, available on every signed-in page.
+ *
+ * @param onDataChanged - called after the user confirmed a change and it was saved
+ */
+export default function Assistant({ onDataChanged }: { onDataChanged: () => void }) {
   const [isOpen, setIsOpen] = useState(false)
   const [draft, setDraft] = useState('')
-  const { turns, activity, ask, stop, clear } = useAssistantChat()
+  const { turns, activity, ask, decide, stop, clear } = useAssistantChat(onDataChanged)
   /** What was typed before listening started. Speech is added after it. */
   const typedDraft = useRef('')
   const speech = useSpeechInput((text) =>
@@ -94,6 +99,17 @@ export default function Assistant() {
                     <p className='ml-auto w-fit max-w-[85%] whitespace-pre-wrap break-words rounded-lg bg-tertiary/15 px-3 py-2'>
                       {turn.question}
                     </p>
+                    {/* Above the answer, so that the buttons do not move while it is being written. */}
+                    {turn.changes.map((item) => (
+                      <ChangeCard
+                        key={item.change.id}
+                        item={item}
+                        onDecide={(isConfirmed) => {
+                          void decide(item.change, isConfirmed)
+                          inputRef.current?.focus()
+                        }}
+                      />
+                    ))}
                     {turn.answer && (
                       <div className='break-words leading-relaxed'>
                         <AnswerMarkdown text={turn.answer} />
@@ -103,7 +119,9 @@ export default function Assistant() {
                       <p className='animate-pulse text-muted-foreground motion-reduce:animate-none'>{activity}…</p>
                     )}
                     {turn.error && <p className='text-destructive-accent'>{turn.error}</p>}
-                    {!isRunning && !turn.answer && !turn.error && <p className='text-muted-foreground'>Stopped.</p>}
+                    {!isRunning && !turn.answer && !turn.error && turn.changes.length === 0 && (
+                      <p className='text-muted-foreground'>Stopped.</p>
+                    )}
                   </div>
                 )
               })}

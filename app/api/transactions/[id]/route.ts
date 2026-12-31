@@ -1,5 +1,6 @@
 import { createAdminClient } from "@/lib/supabase/server";
 import { ModuleKey } from "@/lib/constants";
+import { parseIsoDateOnly } from "@/lib/utils";
 import { NextResponse } from "next/server";
 import { defineRoute } from "@/shared/api/run-route";
 import { requireAuth, requirePermission, asAppPrincipal } from "@/shared/api/guards/rbac";
@@ -9,7 +10,7 @@ function mapTransactionVariables(transactions: any[]) {
 }
 
 const TRANSACTION_SELECT =
-  "*, from_company:companies(*), to_org:orgs(*), allocation:allocations(*, investor_org:orgs(*)), project:projects(*, company:companies(*))";
+  "*, to_org:orgs(*), allocation:allocations(*, investor_org:orgs(*), project:projects(*, company:companies(*)))";
 
 /**
  * GET /api/transactions/[id]
@@ -92,10 +93,12 @@ export const PUT = defineRoute({
         }
         updateData.amount = newAmount;
       }
-      if (body.from_company_id !== undefined) {
-        const { data: company } = await db.from("companies").select("id").eq("id", body.from_company_id).single();
-        if (!company) return NextResponse.json({ error: `Company ${body.from_company_id} not found` }, { status: 404 });
-        updateData.from_company_id = body.from_company_id;
+      if (body.transfer_date !== undefined) {
+        const transferDate = parseIsoDateOnly(body.transfer_date);
+        if (!transferDate) {
+          return NextResponse.json({ error: "Invalid transfer_date; expected YYYY-MM-DD" }, { status: 400 });
+        }
+        updateData.transfer_date = transferDate;
       }
       if (body.to_org_id !== undefined) {
         const { data: org } = await db.from("orgs").select("id").eq("id", body.to_org_id).single();
@@ -106,11 +109,6 @@ export const PUT = defineRoute({
         const { data: alloc } = await db.from("allocations").select("id").eq("id", body.allocation_id).single();
         if (!alloc) return NextResponse.json({ error: `Allocation ${body.allocation_id} not found` }, { status: 404 });
         updateData.allocation_id = body.allocation_id;
-      }
-      if (body.project_id !== undefined) {
-        const { data: proj } = await db.from("projects").select("id").eq("id", body.project_id).single();
-        if (!proj) return NextResponse.json({ error: `Project ${body.project_id} not found` }, { status: 404 });
-        updateData.project_id = body.project_id;
       }
 
       const { data: updatedTransaction, error: updateError } = await db

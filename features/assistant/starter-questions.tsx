@@ -1,7 +1,18 @@
 'use client'
 
 import React from 'react'
-import { CalendarClock, CalendarDays, Coins, Home, LayoutDashboard, TrendingUp, Users, type LucideIcon } from 'lucide-react'
+import {
+  CalendarClock,
+  CalendarDays,
+  Coins,
+  Home,
+  HousePlus,
+  LayoutDashboard,
+  PenLine,
+  TrendingUp,
+  Users,
+  type LucideIcon,
+} from 'lucide-react'
 import { usePermissions } from '@/hooks/usePermissions'
 import { ModuleKey } from '@/lib/constants'
 import { useAppSelector } from '@/lib/store/hooks'
@@ -13,6 +24,14 @@ interface StarterGroup {
   module: ModuleKey
   questions: { icon: LucideIcon; text: string; staffOnly?: boolean }[]
 }
+
+/** Shown only to people who may create records in the module. The assistant asks for the details. */
+const CHANGE_STARTERS: { icon: LucideIcon; module: ModuleKey; text: string }[] = [
+  { icon: HousePlus, module: ModuleKey.PROJECT_BOARD, text: 'Add a new property' },
+  { icon: PenLine, module: ModuleKey.PROJECT_BOARD, text: "Change a property's status" },
+  { icon: Coins, module: ModuleKey.INVESTORS, text: 'Record a payment to an investor' },
+  { icon: TrendingUp, module: ModuleKey.INVESTORS, text: 'Add an investment' },
+]
 
 /** Every question here must be one the tools in lib/assistant/tools.ts can answer. */
 const STARTER_GROUPS: StarterGroup[] = [
@@ -52,18 +71,22 @@ const STARTER_GROUPS: StarterGroup[] = [
 
 /** Ready-made questions for an empty chat. Picking one sends it. */
 export default function StarterQuestions({ onPick }: { onPick: (question: string) => void }) {
-  const { canView } = usePermissions()
+  const { canView, canCreate } = usePermissions()
   const isStaff = isInternal(useAppSelector((state) => state.user.user))
+  const changeStarters = CHANGE_STARTERS.filter((starter) => canCreate(starter.module))
+  const groups: Pick<StarterGroup, 'title' | 'questions'>[] = STARTER_GROUPS.filter((group) => canView(group.module))
+  if (changeStarters.length > 0) groups.push({ title: 'Make a change', questions: changeStarters })
 
   return (
     <div className='space-y-6'>
       <div className='space-y-2 pt-4 text-center'>
         <h2 className='text-lg font-medium'>Ask a question to get started</h2>
         <p className='text-muted-foreground'>
-          The assistant only sees what you can see, and it cannot change anything.
+          The assistant only sees what you can see.
+          {changeStarters.length > 0 && ' Nothing changes until you confirm it.'}
         </p>
       </div>
-      {STARTER_GROUPS.filter((group) => canView(group.module)).map((group) => (
+      {groups.map((group) => (
         <section key={group.title} aria-label={group.title} className='space-y-2'>
           <h3 className='text-center text-muted-foreground'>{group.title}</h3>
           <div className='grid grid-cols-2 gap-2'>

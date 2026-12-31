@@ -3,7 +3,7 @@
 import SidebarHeader from '@/components/side-nav/components/side-nav'
 import { SidebarProvider, useSidebar } from '@/components/side-nav/contexts/sidebar-context'
 import { User } from '@/lib/types'
-import React, { useEffect, useState } from 'react'
+import React, { useCallback, useEffect, useState } from 'react'
 import { useAppSelector } from '@/lib/store/hooks'
 import Assistant from '@/features/assistant'
 import '@/features/login/styles/main-background.css'
@@ -11,7 +11,10 @@ import '@/features/login/styles/main-background.css'
 // Inner component that can use the sidebar hook
 function LayoutContent({ children, user }: { children: React.ReactNode; user: User }) {
   const { setIsSidebarOpen } = useSidebar()
-  
+  /** Pages load their own data when they mount, so a new key makes the open page load it again. */
+  const [dataVersion, setDataVersion] = useState(0)
+  const reloadPageData = useCallback(() => setDataVersion((version) => version + 1), [])
+
   useEffect(() => {
     // Set sidebar state based on window size after hydration
     const setInitialState = () => {
@@ -46,10 +49,10 @@ function LayoutContent({ children, user }: { children: React.ReactNode; user: Us
       {/* Main content
       Header always visible, the main content is scrollable */}
       <main className='relative flex min-w-0 flex-1 overflow-hidden print:block print:overflow-visible'>
-        {children}
+        <React.Fragment key={dataVersion}>{children}</React.Fragment>
       </main>
 
-      <Assistant />
+      <Assistant onDataChanged={reloadPageData} />
     </div>
   )
 }

@@ -28,7 +28,7 @@ orgs (org_types: internal | investor | lender | realtor | contractor)
 - **Roles** — generic privilege sets (`admin`, `user`, `hr`, `viewer`). A role's privileges only have meaning within an org membership.
 - **OrgMembers** — `users × orgs × roles`. A user can belong to multiple orgs with different roles in each.
 - **App modules** — feature areas (`dashboard`, `project_board`, `investors`, etc.) defined as DB rows in `app_modules`.
-- **Role-module permissions** — per `(role, module)` row of `can_view / can_create / can_edit / can_delete`. The permissions a user has on a module are the **OR** across all their roles (most permissive wins).
+- **Role-module permissions** — per `(role, module)` row of `can_view / can_create / can_edit / can_delete`. The permissions a user has on a module are the **OR** across all their roles (most permissive wins), except that **only a role held in an `internal` org grants create, edit or delete**. The same role in any other org grants view only (`fetchModulePermissions`). A user can still edit their own profile.
 
 ## Login & session
 
@@ -89,15 +89,15 @@ Profile (`/profile`) is **not** module-gated — every authenticated user can ed
 - **system admin** — `lib/utils.ts` exports `isSystemAdminEmail(email)` which matches the single address in `NEXT_PUBLIC_SYSTEM_ADMIN_EMAIL` (unset means nobody). Used to gate `/system-admin`, `POST /api/admin/csv-import`, and the CSV import CLI. See [ADR-0004](../decisions/0004-csv-importer-as-cli-and-admin-route.md).
 - **Internal limited dashboard** — `isInternalLimitedDashboard` (`lib/utils.ts`) detects internal users with certain roles (Project Manager, Realtor, Marketing) and gives them a **compact** dashboard variant. Implemented as a `variant` prop on `DashboardContent`. See `features/dashboard/dashboard-content.tsx`.
 - **Demo mode** — with `NEXT_PUBLIC_DEMO_MODE=true`, `requireAuth()` refuses every non-GET request unless the route passes `allowInDemo: true`, which also limits each visitor to 120 writes per 15 minutes. Only routes whose changes the daily reseed undoes may pass it: never accounts, roles or passwords. The internal org and the investor persona's org are protected in `app/api/orgs/[id]/route.ts`.
-- **AI assistant** — its tools call the GET route handlers inside the user's own request, so the same guards and row scoping apply. Never give a tool direct database access.
+- **AI assistant** — its tools call the GET route handlers inside the user's own request, so the same guards and row scoping apply. Tools that change data (`lib/assistant/change-tools.ts`) only return a proposal; after the user presses Confirm, the browser calls the normal route. Never give a tool a write handler or direct database access.
 
 ## Example scenarios
 
 **User A** is `admin` in **Investor Org X** and `user` in **Realtor Org Y**.
 
-- **As investor:** can create and view allocations for Org X. Cannot see other investors' allocations.
+- **As investor:** can view allocations for Org X. Cannot see other investors' allocations.
 - **As realtor:** can view projects where Org Y is `realtor_org_id`. Cannot see other projects.
-- **Cannot:** create new projects (that's internal-only), edit companies, see allocations from other investor orgs.
+- **Cannot:** create, edit or delete anything (that's internal-only, even with the `admin` role), or see allocations from other investor orgs.
 
 **User B** is `admin` in the **internal** org.
 

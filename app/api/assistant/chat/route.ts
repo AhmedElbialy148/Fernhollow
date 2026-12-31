@@ -1,9 +1,13 @@
 import { NextResponse } from "next/server";
 import { z } from "zod";
 import { createAssistantModel, isAssistantConfigured, runAssistant } from "@/lib/assistant/agent";
+import { buildChangeTools } from "@/lib/assistant/change-tools";
 import { buildTools } from "@/lib/assistant/tools";
 import {
+  CHANGE_STATUSES,
   MAX_ANSWER_CHARS,
+  MAX_CHANGE_TITLE_CHARS,
+  MAX_CHANGES_PER_ANSWER,
   MAX_HISTORY_MESSAGES,
   MAX_QUESTION_CHARS,
   type AssistantEvent,
@@ -14,6 +18,8 @@ import { asAppPrincipal, requireAuth } from "@/shared/api/guards/rbac";
 import { defineRoute } from "@/shared/api/run-route";
 
 export const maxDuration = 60;
+/** Stop shortly before the platform would, so the user gets a message instead of a cut-off answer. */
+const TIME_LIMIT_MS = 55_000;
 
 const HOUR = 60 * 60;
 
@@ -22,7 +28,20 @@ const bodySchema = z.object({
     .array(
       z.discriminatedUnion("role", [
         z.object({ role: z.literal("user"), content: z.string().trim().min(1).max(MAX_QUESTION_CHARS) }),
-        z.object({ role: z.literal("assistant"), content: z.string().max(MAX_ANSWER_CHARS) }),
+        z.object({
+          role: z.literal("assistant"),
+          content: z.string().max(MAX_ANSWER_CHARS),
+          changes: z
+            .array(
+              z.object({
+                title: z.string().max(MAX_CHANGE_TITLE_CHARS),
+                status: z.enum(CHANGE_STATUSES),
+                recordId: z.uuid().optional(),
+              }),
+            )
+            .max(MAX_CHANGES_PER_ANSWER)
+            .optional(),
+        }),
       ]),
     )
     .min(1)
@@ -42,7 +61,8 @@ function friendlyError(error: unknown): string {
  * POST /api/assistant/chat — body `{ messages: [{ role, content }] }`, oldest first.
  *
  * Streams newline-delimited JSON (`AssistantEvent`). Nothing is stored. Allowed in demo mode
- * because the assistant only reads; the demo limits are tighter because anyone can sign in.
+ * because the assistant never writes: it proposes changes, and the browser sends the confirmed
+ * ones to the normal routes. The demo limits are tighter because anyone can sign in.
  */
 export const POST = defineRoute({
   guards: [requireAuth({ allowInDemo: true })],
@@ -70,13 +90,14 @@ export const POST = defineRoute({
       : await enforceRateLimit(request, { name: `assistant:${principal.id}`, max: 60, windowSeconds: HOUR });
     if (limited) return limited;
 
+    const timeLimit = AbortSignal.timeout(TIME_LIMIT_MS);
     const events = runAssistant({
       model: createAssistantModel(),
-      tools: buildTools(principal.modulePermissions),
+      tools: [...buildTools(principal.modulePermissions), ...buildChangeTools(principal.modulePermissions)],
       messages: parsed.data.messages,
       orgNames: principal.orgMemberships.map((m) => m.org.name),
       isInternal: principal.isInternal,
-      signal: request.signal,
+      signal: AbortSignal.any([request.signal, timeLimit]),
     });
 
     const encoder = new TextEncoder();
@@ -88,7 +109,10 @@ export const POST = defineRoute({
         } catch (error) {
           if (request.signal.aborted) return;
           ctx.log.error("assistant_failed", { error: error instanceof Error ? error.message : String(error) });
-          controller.enqueue(line({ type: "error", message: friendlyError(error) }));
+          const message = timeLimit.aborted
+            ? "This took too long. Please try again, or ask for one thing at a time."
+            : friendlyError(error);
+          controller.enqueue(line({ type: "error", message }));
         }
         controller.close();
       },
