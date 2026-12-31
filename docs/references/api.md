@@ -81,6 +81,14 @@ The API is co-hosted with the Next.js app under `app/api/`. Every route runs aut
 |------------------------|---------|-------------------------------------------------------------------------------|
 | `/api/dashboard`       | GET     | Pre-aggregated dashboard summary. Filterable by `company`, `investor`, `project`. |
 
+### AI assistant
+
+| Route | Methods | Purpose |
+|---|---|---|
+| `/api/assistant/chat` | POST | Answers a question about the caller's data. Body `{ messages: [{ role, content }] }`. Streams newline-delimited JSON events (`lib/assistant/types.ts`). Stores nothing, rate limited, 503 without `GOOGLE_API_KEY`. |
+
+A new GET route needs a tool in `lib/assistant/tools.ts`, or an entry in the exclusion list in `tests/assistant.test.ts`.
+
 ### Admin
 
 | Route                          | Methods | Purpose                                                                |

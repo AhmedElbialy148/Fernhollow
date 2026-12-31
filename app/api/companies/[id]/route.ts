@@ -32,7 +32,7 @@ export const GET = defineRoute({
  * PUT /api/companies/[id]
  */
 export const PUT = defineRoute({
-  guards: [requireAuth(), requirePermission(ModuleKey.DROPDOWN_CONFIGURATION, "can_edit")],
+  guards: [requireAuth({ allowInDemo: true }), requirePermission(ModuleKey.DROPDOWN_CONFIGURATION, "can_edit")],
   handler: async function updateCompany(request, ctx) {
   try {
     const { id } = ctx.params;
@@ -71,7 +71,7 @@ export const PUT = defineRoute({
  * Returns 409 with activeProjects when the company has active projects linked to it.
  */
 export const DELETE = defineRoute({
-  guards: [requireAuth(), requirePermission(ModuleKey.DROPDOWN_CONFIGURATION, "can_delete")],
+  guards: [requireAuth({ allowInDemo: true }), requirePermission(ModuleKey.DROPDOWN_CONFIGURATION, "can_delete")],
   handler: async function deleteCompany(_request, ctx) {
   try {
     const { id } = ctx.params;

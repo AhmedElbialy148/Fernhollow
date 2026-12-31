@@ -23,7 +23,7 @@ import { requireAuth, requirePermission } from "@/shared/api/guards/rbac";
  * project had ever been closed successfully.
  */
 export const POST = defineRoute({
-  guards: [requireAuth(), requirePermission(ModuleKey.PROJECT_BOARD, "can_edit")],
+  guards: [requireAuth({ allowInDemo: true }), requirePermission(ModuleKey.PROJECT_BOARD, "can_edit")],
   handler: async function closeProject(_request, ctx) {
   try {
     const { id: projectId } = ctx.params;

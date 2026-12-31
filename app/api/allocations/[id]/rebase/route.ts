@@ -58,7 +58,7 @@ type RebaseSourceRow = {
 };
 
 export const POST = defineRoute({
-  guards: [requireAuth(), requirePermission(ModuleKey.INVESTORS, "can_edit")],
+  guards: [requireAuth({ allowInDemo: true }), requirePermission(ModuleKey.INVESTORS, "can_edit")],
   handler: async function rebaseAllocation(_request, ctx) {
     try {
       const { id: sourceId } = ctx.params;

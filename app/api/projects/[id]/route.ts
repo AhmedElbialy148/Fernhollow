@@ -3,6 +3,7 @@ import { AllocationStatusEnum, ModuleKey } from "@/lib/constants";
 import { NextResponse } from "next/server";
 import { mapProjectsVariables } from "../route";
 import { parseIsoDateOnly } from "@/lib/utils";
+import { visibleAllocations } from "@/lib/projects-visibility";
 import { defineRoute } from "@/shared/api/run-route";
 import { requireAuth, requirePermission, asAppPrincipal } from "@/shared/api/guards/rbac";
 
@@ -72,9 +73,7 @@ export const GET = defineRoute({
         return NextResponse.json({ error: "Forbidden" }, { status: 403 });
       }
 
-      if (!principal.isInternal && !isLender && !isRealtor && !isContractor && isInvestor) {
-        project.allocations = allocs.filter((a: any) => userOrgIds.includes(a.investor_org_id));
-      }
+      project.allocations = visibleAllocations(project, { isInternal: principal.isInternal, orgIds: userOrgIds });
 
       const mapped = mapProjectsVariables([project])[0];
       return NextResponse.json(mapped, { status: 200 });
@@ -92,7 +91,7 @@ export const GET = defineRoute({
  * project A can no longer rewrite project B.
  */
 export const PUT = defineRoute({
-  guards: [requireAuth(), requirePermission(ModuleKey.PROJECT_BOARD, "can_edit")],
+  guards: [requireAuth({ allowInDemo: true }), requirePermission(ModuleKey.PROJECT_BOARD, "can_edit")],
   handler: async function updateProject(request, ctx) {
     try {
       const { id } = ctx.params;
@@ -177,7 +176,7 @@ export const PUT = defineRoute({
  * DELETE /api/projects/[id]
  */
 export const DELETE = defineRoute({
-  guards: [requireAuth(), requirePermission(ModuleKey.PROJECT_BOARD, "can_delete")],
+  guards: [requireAuth({ allowInDemo: true }), requirePermission(ModuleKey.PROJECT_BOARD, "can_delete")],
   handler: async function deleteProject(_request, ctx) {
     try {
       const { id } = ctx.params;

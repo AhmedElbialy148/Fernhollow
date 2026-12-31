@@ -54,7 +54,7 @@ export const GET = defineRoute({
  * investor_org_id / project_id by replaying the request with extra fields.
  */
 export const PUT = defineRoute({
-  guards: [requireAuth(), requirePermission(ModuleKey.INVESTORS, "can_edit")],
+  guards: [requireAuth({ allowInDemo: true }), requirePermission(ModuleKey.INVESTORS, "can_edit")],
   handler: async function updateAllocation(request, ctx) {
     try {
       const { id } = ctx.params;
@@ -91,7 +91,7 @@ export const PUT = defineRoute({
  * DELETE /api/allocations/[id]
  */
 export const DELETE = defineRoute({
-  guards: [requireAuth(), requirePermission(ModuleKey.INVESTORS, "can_delete")],
+  guards: [requireAuth({ allowInDemo: true }), requirePermission(ModuleKey.INVESTORS, "can_delete")],
   handler: async function deleteAllocation(_request, ctx) {
     try {
       const { id } = ctx.params;

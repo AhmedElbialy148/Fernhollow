@@ -112,7 +112,7 @@ function parseBody(raw: unknown): { ok: true; body: ReallocateBody } | { ok: fal
 }
 
 export const POST = defineRoute({
-  guards: [requireAuth(), requirePermission(ModuleKey.INVESTORS, "can_edit")],
+  guards: [requireAuth({ allowInDemo: true }), requirePermission(ModuleKey.INVESTORS, "can_edit")],
   handler: async function reallocateAllocation(request, ctx) {
     try {
       const { id: sourceId } = ctx.params;

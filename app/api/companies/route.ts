@@ -66,7 +66,7 @@ export const GET = defineRoute({
  * POST /api/companies
  */
 export const POST = defineRoute({
-  guards: [requireAuth(), requirePermission(ModuleKey.DROPDOWN_CONFIGURATION, "can_create")],
+  guards: [requireAuth({ allowInDemo: true }), requirePermission(ModuleKey.DROPDOWN_CONFIGURATION, "can_create")],
   handler: async function createCompany(request) {
   try {
     const body = await request.json();

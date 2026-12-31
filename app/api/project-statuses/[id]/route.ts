@@ -32,7 +32,7 @@ export const GET = defineRoute({
  * When is_default is set true, clears is_default on all other rows first.
  */
 export const PUT = defineRoute({
-  guards: [requireAuth(), requirePermission(ModuleKey.DROPDOWN_CONFIGURATION, "can_edit")],
+  guards: [requireAuth({ allowInDemo: true }), requirePermission(ModuleKey.DROPDOWN_CONFIGURATION, "can_edit")],
   handler: async function updateProjectStatus(request, ctx) {
   try {
     const { id } = ctx.params;
@@ -92,7 +92,7 @@ export const PUT = defineRoute({
  * Returns 409 with relatedProjects when any project uses this status.
  */
 export const DELETE = defineRoute({
-  guards: [requireAuth(), requirePermission(ModuleKey.DROPDOWN_CONFIGURATION, "can_delete")],
+  guards: [requireAuth({ allowInDemo: true }), requirePermission(ModuleKey.DROPDOWN_CONFIGURATION, "can_delete")],
   handler: async function deleteProjectStatus(_request, ctx) {
   try {
     const { id } = ctx.params;

@@ -64,6 +64,7 @@ The second layer is enforced **per route** in the query. Examples:
 - **Internal users** (`isInternalAdminOrUser`) — see everything. Bypass row scoping in most routes.
 - **Investor users** — `GET /api/allocations` filters by `investor_org_id IN <user's org IDs>`.
 - **Lender / realtor / contractor users** — project queries filter by `lender_org_id` / `realtor_org_id` / `contractor_org_id` matching the user's memberships.
+- **Allocations inside a project** — `visibleAllocations` (`lib/projects-visibility.ts`): an investor gets only their own; internal staff and the project's lender, realtor or contractor get all of them.
 
 When you add a new API route, **always do both checks**. Module permission alone is not enough — without row scoping, an investor user with `can_view: true` on the Investors module could read all allocations system-wide by hitting the API directly.
 
@@ -87,7 +88,8 @@ Profile (`/profile`) is **not** module-gated — every authenticated user can ed
 
 - **system admin** — `lib/utils.ts` exports `isSystemAdminEmail(email)` which matches the single address in `NEXT_PUBLIC_SYSTEM_ADMIN_EMAIL` (unset means nobody). Used to gate `/system-admin`, `POST /api/admin/csv-import`, and the CSV import CLI. See [ADR-0004](../decisions/0004-csv-importer-as-cli-and-admin-route.md).
 - **Internal limited dashboard** — `isInternalLimitedDashboard` (`lib/utils.ts`) detects internal users with certain roles (Project Manager, Realtor, Marketing) and gives them a **compact** dashboard variant. Implemented as a `variant` prop on `DashboardContent`. See `features/dashboard/dashboard-content.tsx`.
-- **Demo mode** — with `NEXT_PUBLIC_DEMO_MODE=true`, `requireAuth()` refuses every non-GET request, for every account.
+- **Demo mode** — with `NEXT_PUBLIC_DEMO_MODE=true`, `requireAuth()` refuses every non-GET request unless the route passes `allowInDemo: true`, which also limits each visitor to 120 writes per 15 minutes. Only routes whose changes the daily reseed undoes may pass it: never accounts, roles or passwords. The internal org and the investor persona's org are protected in `app/api/orgs/[id]/route.ts`.
+- **AI assistant** — its tools call the GET route handlers inside the user's own request, so the same guards and row scoping apply. Never give a tool direct database access.
 
 ## Example scenarios
 

@@ -28,7 +28,8 @@ import type { AppPrincipal } from "@/shared/api/adapters/app-auth";
 import { hasModulePermission } from "@/lib/utils";
 import type { ModulePermissionAction } from "@/lib/utils";
 import type { ModuleKey } from "@/lib/constants";
-import { DEMO_MODE, DEMO_READ_ONLY_MESSAGE } from "@/lib/demo";
+import { DEMO_BLOCKED_MESSAGE, DEMO_MODE } from "@/lib/demo";
+import { enforceRateLimit } from "@/lib/rate-limit";
 
 const READ_METHODS = new Set(["GET", "HEAD"]);
 
@@ -48,15 +49,21 @@ export function asAppPrincipal(principal: Principal): AppPrincipal {
  * guards and the handler; returns 401 (flat shape) when there is none.
  *
  * Every guarded route starts here, so this is also where demo mode refuses writes.
+ *
+ * @param options.allowInDemo - accept a non-GET request in demo mode, within a limit per
+ *   visitor. Only for routes that change nothing, or only data the daily reseed restores:
+ *   never accounts, roles or anything outside the tables it replaces.
  */
-export function requireAuth(): Guard<object, { principal: Principal }> {
+export function requireAuth(options: { allowInDemo?: boolean } = {}): Guard<object, { principal: Principal }> {
   return {
     name: "requireAuth",
     async run(ctx) {
       const principal = await getAuthAdapter().getPrincipal(ctx.req);
       if (!principal) return denied(401, "Unauthorized");
       if (DEMO_MODE && !READ_METHODS.has(ctx.req.method)) {
-        return denied(403, DEMO_READ_ONLY_MESSAGE);
+        if (!options.allowInDemo) return denied(403, DEMO_BLOCKED_MESSAGE);
+        const limited = await enforceRateLimit(ctx.req, { name: "demo-write", max: 120, windowSeconds: 15 * 60 });
+        if (limited) return limited;
       }
       return { principal };
     },

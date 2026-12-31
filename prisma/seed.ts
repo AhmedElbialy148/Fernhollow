@@ -12,7 +12,7 @@ import { config } from "dotenv";
 import { randomBytes } from "crypto";
 import { Client } from "pg";
 import { INTERNAL_ORG_ID, SEED_ADMIN_USER_ID } from "../lib/constants";
-import { DEMO_PERSONAS } from "../lib/demo";
+import { DEMO_INVESTOR_ORG_ID, DEMO_PERSONAS } from "../lib/demo";
 
 config({ path: ".env.local", quiet: true });
 config({ path: ".env", quiet: true });
@@ -200,6 +200,7 @@ function buildAllocations(projects: Row[]): { allocations: Row[]; transactions: 
 }
 
 function buildOrgs(): Row[] {
+  if (investorId(0) !== DEMO_INVESTOR_ORG_ID) throw new Error("Update DEMO_INVESTOR_ORG_ID in lib/demo.ts");
   const partner = (names: string[], base: number, type: string) =>
     names.map((name, i) => ({ id: id(KIND.org, base + i), name, org_types: `{${type}}`, color_bg: "transparent" }));
   return [

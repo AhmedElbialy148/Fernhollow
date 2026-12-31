@@ -53,7 +53,7 @@ export const GET = defineRoute({
  * recipient org — and, if reassigning to_org_id, the new org too.
  */
 export const PUT = defineRoute({
-  guards: [requireAuth(), requirePermission(ModuleKey.INVESTORS, "can_edit")],
+  guards: [requireAuth({ allowInDemo: true }), requirePermission(ModuleKey.INVESTORS, "can_edit")],
   handler: async function updateTransaction(request, ctx) {
     try {
       const { id } = ctx.params;
@@ -137,7 +137,7 @@ export const PUT = defineRoute({
  * orgs.
  */
 export const DELETE = defineRoute({
-  guards: [requireAuth(), requirePermission(ModuleKey.INVESTORS, "can_delete")],
+  guards: [requireAuth({ allowInDemo: true }), requirePermission(ModuleKey.INVESTORS, "can_delete")],
   handler: async function deleteTransaction(_request, ctx) {
     try {
       const { id } = ctx.params;

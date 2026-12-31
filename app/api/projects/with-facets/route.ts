@@ -122,7 +122,8 @@ export const GET = defineRoute({
       p_company_ids: searchParams.get("company_ids")?.split(",").filter(Boolean),
       p_lender_ids: searchParams.get("lender_ids")?.split(",").filter(Boolean),
       p_statuses,
-      p_user_org_ids: userOrgIds.length > 0 ? userOrgIds : null,
+      // Never null: the SQL function reads null as "no restriction".
+      p_user_org_ids: userOrgIds,
       p_is_internal: isInternalUser,
       p_facet_columns: ["company", "lender", "status"],
 

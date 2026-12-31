@@ -55,7 +55,7 @@ export const GET = defineRoute({
  * POST /api/project-statuses
  */
 export const POST = defineRoute({
-  guards: [requireAuth(), requirePermission(ModuleKey.DROPDOWN_CONFIGURATION, "can_create")],
+  guards: [requireAuth({ allowInDemo: true }), requirePermission(ModuleKey.DROPDOWN_CONFIGURATION, "can_create")],
   handler: async function createProjectStatus(request) {
   try {
     const body = await request.json();

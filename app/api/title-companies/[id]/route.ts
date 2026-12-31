@@ -35,7 +35,7 @@ export const GET = defineRoute({
  * PUT /api/title-companies/[id]
  */
 export const PUT = defineRoute({
-  guards: [requireAuth(), requirePermission(ModuleKey.DROPDOWN_CONFIGURATION, "can_edit")],
+  guards: [requireAuth({ allowInDemo: true }), requirePermission(ModuleKey.DROPDOWN_CONFIGURATION, "can_edit")],
   handler: async function updateTitleCompany(request, ctx) {
   try {
     const { id } = ctx.params;
@@ -79,7 +79,7 @@ export const PUT = defineRoute({
  * Returns 409 with relatedProjects when any project uses this title company.
  */
 export const DELETE = defineRoute({
-  guards: [requireAuth(), requirePermission(ModuleKey.DROPDOWN_CONFIGURATION, "can_delete")],
+  guards: [requireAuth({ allowInDemo: true }), requirePermission(ModuleKey.DROPDOWN_CONFIGURATION, "can_delete")],
   handler: async function deleteTitleCompany(_request, ctx) {
   try {
     const { id } = ctx.params;

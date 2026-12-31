@@ -15,19 +15,22 @@ export interface RateLimitRule {
   windowSeconds: number;
   /** Extra dimension such as the target email, so one account cannot be hammered from many IPs. */
   subject?: string;
+  /** Refuse the request when the limiter itself fails. For endpoints that cost money. */
+  failClosed?: boolean;
 }
 
 /**
  * Enforce limits backed by the `check_rate_limit` Postgres function.
  *
  * Counts per IP, and separately per `subject` when given. If the limiter itself fails the
- * request is allowed and the error logged: an outage here should not lock everyone out.
+ * request is allowed and the error logged, unless `failClosed` is set: an outage here should
+ * not lock everyone out.
  *
  * @returns a 429 response when over the limit, otherwise null
  */
 export async function enforceRateLimit(
   req: NextRequest,
-  { name, max, windowSeconds, subject }: RateLimitRule,
+  { name, max, windowSeconds, subject, failClosed }: RateLimitRule,
 ): Promise<NextResponse | null> {
   const keys = [`${name}:ip:${clientIp(req)}`];
   if (subject) keys.push(`${name}:subject:${subject.trim().toLowerCase().slice(0, 254)}`);
@@ -42,7 +45,8 @@ export async function enforceRateLimit(
   for (const { error } of results) {
     if (error) console.error("[rate-limit] check failed:", error.message);
   }
-  if (!results.some((r) => r.data === false)) return null;
+  const blocked = results.some((r) => r.data === false || (failClosed && r.error));
+  if (!blocked) return null;
 
   const message = "Too many attempts. Please try again later.";
   return NextResponse.json(

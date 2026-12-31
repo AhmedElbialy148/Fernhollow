@@ -69,7 +69,7 @@ function sanitizeUpdates(
  * Batch update project_status_id + manual_sorting for Kanban / subheadings reorder.
  */
 export const PATCH = defineRoute({
-  guards: [requireAuth(), requirePermission(ModuleKey.PROJECT_BOARD, "can_edit")],
+  guards: [requireAuth({ allowInDemo: true }), requirePermission(ModuleKey.PROJECT_BOARD, "can_edit")],
   handler: async function manualSortProjects(request) {
   try {
     let body: unknown;

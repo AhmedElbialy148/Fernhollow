@@ -1,6 +1,6 @@
 import { createAdminClient } from "@/lib/supabase/server";
 import { NextRequest, NextResponse } from "next/server";
-import { DEMO_MODE, DEMO_READ_ONLY_MESSAGE } from "@/lib/demo";
+import { DEMO_MODE, DEMO_BLOCKED_MESSAGE } from "@/lib/demo";
 import { enforceRateLimit } from "@/lib/rate-limit";
 
 /**
@@ -22,7 +22,7 @@ import { enforceRateLimit } from "@/lib/rate-limit";
  */
 export async function POST(req: NextRequest) {
   if (DEMO_MODE) {
-    return NextResponse.json({ success: false, message: DEMO_READ_ONLY_MESSAGE }, { status: 403 });
+    return NextResponse.json({ success: false, message: DEMO_BLOCKED_MESSAGE }, { status: 403 });
   }
   const limited = await enforceRateLimit(req, { name: 'reset-password', max: 10, windowSeconds: 15 * 60 });
   if (limited) return limited;

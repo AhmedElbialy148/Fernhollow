@@ -12,7 +12,7 @@ import { requireAuth, requirePermission } from "@/shared/api/guards/rbac";
  * item (no `...rest` mass-assignment).
  */
 export const PUT = defineRoute({
-  guards: [requireAuth(), requirePermission(ModuleKey.INVESTORS, "can_edit")],
+  guards: [requireAuth({ allowInDemo: true }), requirePermission(ModuleKey.INVESTORS, "can_edit")],
   handler: async function bulkUpdateAllocations(request) {
     try {
       const body = await request.json();

@@ -1,8 +1,8 @@
 name: Reset demo data
 
-# Demo mode already refuses every write, so this is a safety net. It also keeps the data
-# current: seed dates are relative to the day it runs. The seed refuses to touch a database
-# it did not create.
+# Undoes what demo visitors changed: it empties the tables and fills them again. It also keeps
+# the data current, because seed dates are relative to the day it runs. The seed refuses to
+# touch a database it did not create.
 on:
   schedule:
     - cron: "30 8 * * *"

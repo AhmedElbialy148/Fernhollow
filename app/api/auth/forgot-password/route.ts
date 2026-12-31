@@ -1,6 +1,6 @@
 import { createAdminClient } from "@/lib/supabase/server";
 import { callGAS, handleGASError } from "@/utils/gas-api";
-import { DEMO_MODE, DEMO_READ_ONLY_MESSAGE } from "@/lib/demo";
+import { DEMO_MODE, DEMO_BLOCKED_MESSAGE } from "@/lib/demo";
 import { enforceRateLimit } from "@/lib/rate-limit";
 import { NextRequest, NextResponse } from "next/server";
 
@@ -18,7 +18,7 @@ import { NextRequest, NextResponse } from "next/server";
  * @returns 200 on success (also for unknown emails, to prevent enumeration), 400 on bad input
  */
 export async function POST(req: NextRequest) {
-  if (DEMO_MODE) return NextResponse.json({ error: DEMO_READ_ONLY_MESSAGE }, { status: 403 });
+  if (DEMO_MODE) return NextResponse.json({ error: DEMO_BLOCKED_MESSAGE }, { status: 403 });
 
   try {
     const { email } = await req.json();

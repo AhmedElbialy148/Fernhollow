@@ -65,7 +65,7 @@ const page = () => {
                     {DEMO_MODE && (
                         <div className='mt-6 flex w-full flex-col gap-2 border-t border-foreground/10 pt-6'>
                             <p className='text-center text-xs text-foreground/70'>
-                                Portfolio demo with fictional data. Read-only.
+                                Portfolio demo with fictional data. Feel free to edit: changes are reset daily.
                             </p>
                             {(Object.keys(DEMO_PERSONAS) as DemoPersona[]).map((persona) => (
                                 <PrimaryButton

@@ -1,7 +1,7 @@
 import { createAdminClient } from "@/lib/supabase/server";
 import { ModuleKey } from "@/lib/constants";
 import { parseIsoDateOnly, sanitizeSearchTerm } from "@/lib/utils";
-import { computeVisibleProjectIds } from "@/lib/projects-visibility";
+import { computeVisibleProjectIds, partnerProjectFilter, visibleAllocations } from "@/lib/projects-visibility";
 import { NextResponse } from "next/server";
 import { mapAllocationsVariables } from "../allocations/route";
 import { defineRoute } from "@/shared/api/run-route";
@@ -9,6 +9,8 @@ import { requireAuth, requirePermission, asAppPrincipal } from "@/shared/api/gua
 
 /**
  * GET /api/projects
+ * Non-internal callers get only projects their orgs are related to, and inside each one
+ * only the allocations `visibleAllocations` allows.
  */
 export const GET = defineRoute({
   guards: [requireAuth()],
@@ -35,8 +37,8 @@ export const GET = defineRoute({
       .order("manual_sorting", { ascending: true, nullsFirst: true })
       .order("created_at", { ascending: true });
 
+    const userOrgIds = principal.orgMemberships.map((m) => m.org_id);
     if (!principal.isInternal) {
-      const userOrgIds = principal.orgMemberships.map((m) => m.org_id);
       const visibleIds = await computeVisibleProjectIds(db, userOrgIds);
       if (visibleIds.length === 0) {
         return NextResponse.json({ data: [], total: 0, page, limit, totalPages: 0 }, { status: 200 });
@@ -73,6 +75,11 @@ export const GET = defineRoute({
       if (ids.length) query = query.in("company_id", ids);
     }
     if (investorOrgId) {
+      // A match reveals that this investor is in the project, so for someone else's org
+      // only count projects where the caller may see every allocation.
+      if (!principal.isInternal && !userOrgIds.includes(investorOrgId)) {
+        query = query.or(partnerProjectFilter(userOrgIds));
+      }
       const { data: projIds } = await db.from("allocations").select("project_id").eq("investor_org_id", investorOrgId);
       const ids = (projIds ?? []).map((p: any) => p.project_id);
       if (ids.length) query = query.in("id", ids);
@@ -156,7 +163,11 @@ export const GET = defineRoute({
       return NextResponse.json({ error: "Failed to fetch projects" }, { status: 500 });
     }
 
-    const mappedProjects = mapProjectsVariables(projects ?? []);
+    const caller = { isInternal: principal.isInternal, orgIds: userOrgIds };
+    // Filter before mapping: the totals are summed from the allocations.
+    const mappedProjects = mapProjectsVariables(
+      (projects ?? []).map((project) => ({ ...project, allocations: visibleAllocations(project, caller) })),
+    );
     const totalPages = Math.ceil((count ?? 0) / limit);
 
     return NextResponse.json({
@@ -177,7 +188,7 @@ export const GET = defineRoute({
  * POST /api/projects
  */
 export const POST = defineRoute({
-  guards: [requireAuth(), requirePermission(ModuleKey.PROJECT_BOARD, "can_create")],
+  guards: [requireAuth({ allowInDemo: true }), requirePermission(ModuleKey.PROJECT_BOARD, "can_create")],
   handler: async function createProject(request) {
   try {
     const body = await request.json();

@@ -50,7 +50,7 @@ npm run db:setup             # tables, SQL functions, demo data
 npm run dev
 ```
 
-Set `NEXT_PUBLIC_DEMO_MODE=true` for one-click sign-in with changes disabled. Full instructions: [setup](docs/guides/setup.md).
+Set `NEXT_PUBLIC_DEMO_MODE=true` for one-click sign-in and locked accounts. Full instructions: [setup](docs/guides/setup.md).
 
 ```bash
 npm test && npm run typecheck

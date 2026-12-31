@@ -17,7 +17,7 @@ function isUuid(s: unknown): s is string {
  * Sets sort_order to 0..n-1 accordingly.
  */
 export const POST = defineRoute({
-  guards: [requireAuth(), requirePermission(ModuleKey.DROPDOWN_CONFIGURATION, "can_edit")],
+  guards: [requireAuth({ allowInDemo: true }), requirePermission(ModuleKey.DROPDOWN_CONFIGURATION, "can_edit")],
   handler: async function reorderProjectStatuses(request) {
   try {
     const body = await request.json();

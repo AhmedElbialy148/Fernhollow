@@ -5,6 +5,7 @@ import { SidebarProvider, useSidebar } from '@/components/side-nav/contexts/side
 import { User } from '@/lib/types'
 import React, { useEffect, useState } from 'react'
 import { useAppSelector } from '@/lib/store/hooks'
+import Assistant from '@/features/assistant'
 import '@/features/login/styles/main-background.css'
 
 // Inner component that can use the sidebar hook
@@ -47,6 +48,8 @@ function LayoutContent({ children, user }: { children: React.ReactNode; user: Us
       <main className='relative flex min-w-0 flex-1 overflow-hidden print:block print:overflow-visible'>
         {children}
       </main>
+
+      <Assistant />
     </div>
   )
 }

@@ -44,15 +44,21 @@ function daysUntilMaturity(maturityYmd: string | null, asOf: Date): number | nul
   return Math.ceil(ms / (1000 * 60 * 60 * 24));
 }
 
+/**
+ * The investor's term governs unless this allocation overrides it — same precedence as
+ * effectiveMaturityDate() in the accrual engine, so the report and the interest agree.
+ */
+function expirationDate(a: RawAllocationForFacets): string | null {
+  const raw = a.note_maturity_date ?? a.investor_org?.note_expiration_date ?? null;
+  return raw ? String(raw).slice(0, 10) : null;
+}
+
 export function rawToExpirationRow(a: RawAllocationForFacets, asOf: Date): ExpirationReportRow {
   const company = a.project?.company?.name ?? "N/A";
   const investor = a.investor_org?.name ?? "N/A";
   const property = a.project?.address ?? "N/A";
   const email = a.created_by?.email ?? investor;
-  // The investor's term governs unless this allocation overrides it — same precedence as
-  // effectiveMaturityDate() in the accrual engine, so the report and the interest agree.
-  const rawExp = a.note_maturity_date ?? a.investor_org?.note_expiration_date ?? null;
-  const exp = rawExp ? String(rawExp).slice(0, 10) : null;
+  const exp = expirationDate(a);
   return {
     id: a.id,
     company_id: a.project?.company_id ?? a.project?.company?.id ?? null,
@@ -243,7 +249,7 @@ export function matchesRawAllocation(a: RawAllocationForFacets, p: FacetsSearchP
   const property = a.project?.address ?? "N/A";
   const email = a.created_by?.email ?? investor;
   const companyId = a.project?.company_id ?? a.project?.company?.id ?? null;
-  const exp = a.note_maturity_date ? String(a.note_maturity_date).slice(0, 10) : null;
+  const exp = expirationDate(a);
 
   const s = (p.search ?? "").trim().toLowerCase();
   if (s) {

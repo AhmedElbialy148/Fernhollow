@@ -1,12 +1,29 @@
-import { ModuleKey } from "@/lib/constants";
+import { INTERNAL_ORG_ID, ModuleKey } from "@/lib/constants";
+import { DEMO_BLOCKED_MESSAGE, DEMO_INVESTOR_ORG_ID, DEMO_MODE } from "@/lib/demo";
 import { createAdminClient } from "@/lib/supabase/server";
 import { fetchNonSoldProjectStatusIds } from "@/lib/project-status-server";
 import { NextResponse, type NextRequest } from "next/server";
 import { defineRoute } from "@/shared/api/run-route";
 import { requireAuth, requirePermission, requireOrgMembership } from "@/shared/api/guards/rbac";
+import type { Guard } from "@/shared/api/types";
 
 /** Resolve the org id from route params for the tenant guard. */
 const orgIdParam = (ctx: { params: Record<string, string> }) => ctx.params.id;
+
+/**
+ * Demo visitors may edit organizations, except the two the demo depends on: the reseed only
+ * runs while the internal org is intact, and the investor persona needs its org to sign in.
+ */
+const protectDemoOrgs: Guard = {
+  name: "protectDemoOrgs",
+  run(ctx) {
+    if (!DEMO_MODE) return;
+    const orgId = ctx.params.id?.toLowerCase();
+    if (orgId === INTERNAL_ORG_ID || (orgId === DEMO_INVESTOR_ORG_ID && ctx.req.method === "DELETE")) {
+      return NextResponse.json({ error: DEMO_BLOCKED_MESSAGE }, { status: 403 });
+    }
+  },
+};
 
 /**
  * GET /api/orgs/[id]
@@ -43,7 +60,8 @@ export const GET = defineRoute({
  */
 export const PUT = defineRoute({
   guards: [
-    requireAuth(),
+    requireAuth({ allowInDemo: true }),
+    protectDemoOrgs,
     requirePermission(ModuleKey.USER_MANAGEMENT, "can_edit"),
     requireOrgMembership(orgIdParam),
   ],
@@ -186,7 +204,8 @@ async function collectActiveProjectsForOrg(
  */
 export const DELETE = defineRoute({
   guards: [
-    requireAuth(),
+    requireAuth({ allowInDemo: true }),
+    protectDemoOrgs,
     requirePermission(ModuleKey.USER_MANAGEMENT, "can_delete"),
     requireOrgMembership(orgIdParam),
   ],

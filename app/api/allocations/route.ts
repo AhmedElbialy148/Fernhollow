@@ -224,7 +224,7 @@ export const GET = defineRoute({
 export const POST = defineRoute({
   // F-14: creation now requires INVESTORS.can_create (was auth-only). The
   // per-item org-membership check below remains as defense-in-depth.
-  guards: [requireAuth(), requirePermission(ModuleKey.INVESTORS, "can_create")],
+  guards: [requireAuth({ allowInDemo: true }), requirePermission(ModuleKey.INVESTORS, "can_create")],
   handler: async function createAllocations(request, ctx) {
     try {
       const principal = asAppPrincipal(ctx.principal);

@@ -36,6 +36,7 @@ export const GET = defineRoute({
         "*, to_org:orgs(*), allocation:allocations(*, investor_org:orgs(*), project:projects(*, company:companies(*)))",
         { count: "exact" },
       )
+      .order("transfer_date", { ascending: false, nullsFirst: false })
       .order("created_at", { ascending: false });
 
     const isInternalUser = principal.isInternal;
@@ -86,7 +87,7 @@ export const GET = defineRoute({
  * - If multiple → compute remaining to-be-paid per allocation (same formulas as distributions API), pick one with remaining >= amount, then create the transaction.
  */
 export const POST = defineRoute({
-  guards: [requireAuth(), requirePermission(ModuleKey.INVESTORS, "can_create")],
+  guards: [requireAuth({ allowInDemo: true }), requirePermission(ModuleKey.INVESTORS, "can_create")],
   handler: postTransactionHandler,
 });
 
