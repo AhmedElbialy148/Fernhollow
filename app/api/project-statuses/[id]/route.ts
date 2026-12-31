@@ -1,5 +1,6 @@
 import { createAdminClient } from "@/lib/supabase/server";
 import { ModuleKey } from "@/lib/constants";
+import { makeDefaultStatus } from "@/lib/project-status-server";
 import { NextResponse } from "next/server";
 import { defineRoute } from "@/shared/api/run-route";
 import { requireAuth, requirePermission } from "@/shared/api/guards/rbac";
@@ -8,7 +9,7 @@ import { requireAuth, requirePermission } from "@/shared/api/guards/rbac";
  * GET /api/project-statuses/[id]
  */
 export const GET = defineRoute({
-  guards: [requireAuth(), requirePermission(ModuleKey.DROPDOWN_CONFIGURATION, "can_view")],
+  guards: [requireAuth(), requirePermission([ModuleKey.PROJECT_BOARD, ModuleKey.DROPDOWN_CONFIGURATION], "can_view")],
   handler: async function getProjectStatus(_request, ctx) {
   try {
     const { id } = ctx.params;
@@ -29,7 +30,7 @@ export const GET = defineRoute({
 
 /**
  * PUT /api/project-statuses/[id]
- * When is_default is set true, clears is_default on all other rows first.
+ * When is_default is set true, clears is_default on all other rows once the update worked.
  */
 export const PUT = defineRoute({
   guards: [requireAuth({ allowInDemo: true }), requirePermission(ModuleKey.DROPDOWN_CONFIGURATION, "can_edit")],
@@ -40,13 +41,6 @@ export const PUT = defineRoute({
     const { name, color_bg, color_text, sort_order, is_default, include_in_arv } = body;
 
     const db = await createAdminClient();
-
-    if (is_default === true) {
-      const { error: clearErr } = await db.from("project_statuses").update({ is_default: false }).eq("is_default", true);
-      if (clearErr) {
-        return NextResponse.json({ error: clearErr.message }, { status: 500 });
-      }
-    }
 
     const updateData: Record<string, unknown> = {};
     if (name !== undefined) {
@@ -63,14 +57,19 @@ export const PUT = defineRoute({
       }
       updateData.sort_order = Math.trunc(sort_order);
     }
-    if (is_default !== undefined) updateData.is_default = Boolean(is_default);
+    const wantDefault = is_default === true;
+    if (is_default !== undefined && !wantDefault) updateData.is_default = Boolean(is_default);
     if (include_in_arv !== undefined) updateData.include_in_arv = Boolean(include_in_arv);
 
-    if (Object.keys(updateData).length === 0) {
+    const hasUpdates = Object.keys(updateData).length > 0;
+    if (!hasUpdates && !wantDefault) {
       return NextResponse.json({ error: "No fields to update" }, { status: 400 });
     }
 
-    const { data: row, error } = await db.from("project_statuses").update(updateData).eq("id", id).select().single();
+    const statuses = db.from("project_statuses");
+    const { data: row, error } = await (hasUpdates
+      ? statuses.update(updateData).eq("id", id).select().single()
+      : statuses.select("*").eq("id", id).single());
 
     if (error) {
       return NextResponse.json({ error: error.message }, { status: 500 });
@@ -79,7 +78,7 @@ export const PUT = defineRoute({
       return NextResponse.json({ error: "Project status not found" }, { status: 404 });
     }
 
-    return NextResponse.json(row, { status: 200 });
+    return NextResponse.json(wantDefault ? await makeDefaultStatus(db, id) : row, { status: 200 });
   } catch (error: unknown) {
     console.error("Error updating project status:", error);
     return NextResponse.json({ error: "Failed to update project status" }, { status: 500 });

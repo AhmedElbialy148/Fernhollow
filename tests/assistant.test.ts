@@ -161,6 +161,11 @@ describe("tool access", () => {
     expect(find("list_users", { [ModuleKey.USER_MANAGEMENT]: view })).toBeDefined();
   });
 
+  it("lets board viewers look up the board's status names", () => {
+    expect(find("list_project_statuses", {})).toBeUndefined();
+    expect(find("list_project_statuses", { [ModuleKey.PROJECT_BOARD]: view })).toBeDefined();
+  });
+
   it("is still refused by the route if a hidden tool is called", async () => {
     const result = await find("list_users", { [ModuleKey.USER_MANAGEMENT]: view })!.invoke({});
     expect(result).toContain("does not have access");

@@ -88,7 +88,7 @@ export const PUT = defineRoute({
 
       if (body.amount !== undefined) {
         const newAmount = Number(body.amount);
-        if (newAmount <= 0) {
+        if (!(newAmount > 0)) {
           return NextResponse.json({ error: "Amount must be greater than 0" }, { status: 400 });
         }
         updateData.amount = newAmount;

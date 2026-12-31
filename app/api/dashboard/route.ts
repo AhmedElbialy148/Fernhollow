@@ -24,16 +24,17 @@
  */
 
 import { createAdminClient } from "@/lib/supabase/server";
-import { ModuleKey } from "@/lib/constants";
+import { AllocationStatusEnum, ModuleKey } from "@/lib/constants";
 import { computeVisibleProjectIds } from "@/lib/projects-visibility";
+import { todayUTC } from "@/lib/utils";
 import { NextResponse } from "next/server";
 import { defineRoute } from "@/shared/api/run-route";
 import { requireAuth, requirePermission, asAppPrincipal } from "@/shared/api/guards/rbac";
 import {
   aggregatePrivateInvestmentAndDistributed,
+  allocationsMaturingInRange,
   buildLeverageEquityChartRows,
   computeNetEquity,
-  countAllocationsWithMaturityInRange,
   dashboardInvestorPositionFromProjects,
   sumPortfolioAfterRepairValue,
   sumPortfolioMortgages,
@@ -66,11 +67,8 @@ export const GET = defineRoute({
     //////////////////////////////////////////////////////////////////////////
     // 3. Date boundaries for expiration queries
     //////////////////////////////////////////////////////////////////////////
-    const now = new Date();
-    const in14Days = new Date(now);
-    in14Days.setDate(now.getDate() + 14);
-    const in30Days = new Date(now);
-    in30Days.setDate(now.getDate() + 30);
+    const today = todayUTC();
+    const daysFromToday = (days: number) => new Date(today.getTime() + days * 24 * 60 * 60 * 1000);
 
     const db = await createAdminClient();
 
@@ -94,7 +92,7 @@ export const GET = defineRoute({
       { data: allProjectsRaw },
       { data: allAllocationsRaw },
       { data: projectsWithCompanyRaw },
-      { data: upcomingExpirationsRaw },
+      { data: ownNotesRaw },
       { data: leverageEquityProjectsRaw },
       { data: recentAllocationsForTableRaw },
       { data: statusRowsRaw },
@@ -108,10 +106,8 @@ export const GET = defineRoute({
       scopeById(db.from("projects").select("id, company_id, after_repair_value, companies(name)")),
       scopeToOwnAllocations(db
         .from("allocations")
-        .select("allocation_amount, note_maturity_date, project_id, project:projects(address)")
-        .gte("note_maturity_date", now.toISOString().split("T")[0])
-        .lte("note_maturity_date", in14Days.toISOString().split("T")[0])
-        .order("note_maturity_date", { ascending: true })),
+        .select("allocation_amount, status, note_maturity_date, project_id, investor_org:orgs(note_expiration_date), project:projects(address)")
+        .eq("status", AllocationStatusEnum.ACTIVE)),
       scopeById(db
         .from("projects")
         .select(
@@ -185,7 +181,7 @@ export const GET = defineRoute({
 
     // Allocations (have project_id)
     const allAllocations     = filterByProjectId(allAllocationsRaw ?? [], "project_id");
-    const upcomingExp        = filterByProjectId(upcomingExpirationsRaw ?? [], "project_id");
+    const ownNotes           = filterByProjectId(ownNotesRaw ?? [], "project_id");
 
     //////////////////////////////////////////////////////////////////////////
     // 6b. Drop sold properties from the money figures
@@ -213,7 +209,7 @@ export const GET = defineRoute({
     const openProjects       = excludeFromTotals(allProjects, "id");
     const openLeverageEqProj = excludeFromTotals(leverageEqProj, "id");
     const openAllocations    = excludeFromTotals(allAllocations, "project_id");
-    const openUpcomingExp    = excludeFromTotals(upcomingExp, "project_id");
+    const openOwnNotes       = excludeFromTotals(ownNotes, "project_id");
 
     //////////////////////////////////////////////////////////////////////////
     // 7. Aggregate — same logic as original, but on filtered arrays
@@ -224,7 +220,7 @@ export const GET = defineRoute({
     const { totalPrivateInvestment, totalDistributed } =
       aggregatePrivateInvestmentAndDistributed(openAllocations as Record<string, unknown>[]);
 
-    const expiringIn30Count = countAllocationsWithMaturityInRange(openAllocations, now, in30Days);
+    const expiringIn30Count = allocationsMaturingInRange(openAllocations, today, daysFromToday(30)).length;
 
     /**
      * Composition is reported two ways — by project count and by ARV — so the dashboard can
@@ -267,11 +263,8 @@ export const GET = defineRoute({
     const leverageEquity = buildLeverageEquityChartRows(openLeverageEqProj);
 
     // Timeline expirations — a sold deal's note is settled, not upcoming.
-    const timelineExpirations = openUpcomingExp.map((a: any) => {
-      const mat = new Date(a.note_maturity_date);
-      const month = String(mat.getMonth() + 1).padStart(2, "0");
-      const day   = String(mat.getDate()).padStart(2, "0");
-      const year  = mat.getFullYear();
+    const timelineExpirations = allocationsMaturingInRange(openOwnNotes, today, daysFromToday(14)).map(({ allocation: a, maturity }: { allocation: any; maturity: Date }) => {
+      const [year, month, day] = maturity.toISOString().slice(0, 10).split("-");
       return {
         date: `${month}/${day}/${year}`,
         note: `Note expiration — ${a.project?.address ?? "Unknown project"}`,

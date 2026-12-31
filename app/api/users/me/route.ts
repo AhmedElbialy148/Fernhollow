@@ -86,7 +86,7 @@ export const PATCH = defineRoute({
     }
 
     if (name && typeof name === "string") updateData.name = name;
-    if (phone && typeof phone === "string") updateData.phone = phone;
+    if (typeof phone === "string") updateData.phone = phone.trim() || null;
 
     if (isUpdatingPassword) {
       const { error: authUserError } = await db.auth.admin.updateUserById(userData.id, {
@@ -97,16 +97,13 @@ export const PATCH = defineRoute({
       }
     }
 
-    // Avatar: validate + re-encode + upload new file, delete old one, set URL.
+    // Avatar: validate + re-encode + upload new file, set URL. The old file goes last, once nothing points to it.
     // F-11: uploadAvatar now throws AvatarValidationError on a bad/oversized file;
     // surface that as a 400 instead of a generic 500.
     if (avatarFile instanceof File && avatarFile?.size > 0) {
       let avatarUrl: string | null;
       try {
-        [avatarUrl] = await Promise.all([
-          uploadAvatar(avatarFile),
-          userData.avatar ? deleteOneFromS3(userData.avatar) : Promise.resolve(),
-        ]);
+        avatarUrl = await uploadAvatar(avatarFile);
       } catch (uploadError) {
         if (uploadError instanceof AvatarValidationError) {
           return NextResponse.json({ error: uploadError.message }, { status: uploadError.status });
@@ -124,6 +121,7 @@ export const PATCH = defineRoute({
       if (updateError) {
         return NextResponse.json({ error: updateError.message }, { status: 500 });
       }
+      if (updateData.avatar && userData.avatar) await deleteOneFromS3(userData.avatar);
     }
 
     return NextResponse.json({ message: "User updated successfully" }, { status: 200 });

@@ -45,7 +45,8 @@ const DistributionTable = ({ allocations, onRowClick }: DistributionTableProps) 
           const principal = allocation.allocation_amount || 0
           const paidToDate = allocation.paidToDate ?? null
           const amountDue = allocation.amountDue ?? 0
-          const hasAction = amountDue > 0
+          // Principal is still to be paid out or moved even when no interest is due.
+          const hasAction = allocation.status !== 'inactive' && principal + amountDue > 0
 
           return (
             <div

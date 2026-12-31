@@ -35,7 +35,8 @@ interface CreateUserData {
   email: string;
   password: string;
   name?: string;
-  phone?: string;
+  /** Null clears it. */
+  phone?: string | null;
   role_id: string;
   org_id?: string;
 }

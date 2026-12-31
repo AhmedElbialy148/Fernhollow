@@ -4,7 +4,7 @@ import { createAdminClient } from "@/lib/supabase/server";
 import { EXPORT_CSV_LIMIT, createUserWithOrgMembership, toCsv } from "@/lib/utils-server";
 import { NextResponse } from "next/server";
 import { defineRoute } from "@/shared/api/run-route";
-import { requireAuth, requirePermission } from "@/shared/api/guards/rbac";
+import { readableOrgIds, requireAuth, requirePermission } from "@/shared/api/guards/rbac";
 
 /**
  * Generate a strong random password for an org-admin account created without an
@@ -19,10 +19,11 @@ function generateAdminPassword(): string {
 
 /**
  * GET /api/orgs
+ * Non-internal callers get only the orgs they belong to.
  */
 export const GET = defineRoute({
   guards: [requireAuth(), requirePermission(ModuleKey.USER_MANAGEMENT, "can_view")],
-  handler: async function listOrgs(request) {
+  handler: async function listOrgs(request, ctx) {
   try {
     const { searchParams } = new URL(request.url);
     const exportAsCsv = searchParams.get("export_as") === "csv";
@@ -42,6 +43,10 @@ export const GET = defineRoute({
     const db = await createAdminClient();
     let query = db.from("orgs").select("*", { count: "exact" }).order("name", { ascending: true });
 
+    const ownOrgIds = readableOrgIds(ctx.principal);
+    if (ownOrgIds) {
+      query = query.in("id", ownOrgIds);
+    }
     if (orgType) {
       query = query.contains("org_types", [orgType]);
     }
@@ -194,6 +199,7 @@ export const POST = defineRoute({
     if (adminName && adminEmail) {
       const { data: adminRole } = await db.from("roles").select("id").eq("key", RoleEnum.ADMIN).single();
       if (!adminRole) {
+        await db.from("orgs").delete().eq("id", org.id);
         return NextResponse.json({ error: "Admin role not found" }, { status: 500 });
       }
       if (!adminPassword) {
@@ -208,7 +214,9 @@ export const POST = defineRoute({
         org_id: org.id,
       });
       if (!result.ok) {
-        return NextResponse.json({ error: result.error, org }, { status: result.status });
+        // Without its admin the org is unusable, and a second try would create a duplicate.
+        await db.from("orgs").delete().eq("id", org.id);
+        return NextResponse.json({ error: result.error }, { status: result.status });
       }
     }
 

@@ -23,7 +23,7 @@ An investor note with: `allocation_amount` (principal), `interest_rate_percentag
 
 ### Why the Month-to-Month Engine Exists
 
-For **monthly-term** allocations, the investor automatically receives each month's accrued interest at the start of the following month (handled by the client's external system). These automatic payouts are **not** recorded in `transactions`. A simple `gross_accrued − SUM(transactions)` would under-count distributions, inflating investor current value and deflating equity.
+For **monthly-term** allocations, the investor automatically receives each month's accrued interest at the start of the following month (handled by an external payment system). These automatic payouts are **not** recorded in `transactions`. A simple `gross_accrued − SUM(transactions)` would under-count distributions, inflating investor current value and deflating equity.
 
 The `computeAllocationDistribution` engine in `lib/monthly-distributions.ts` walks month by month from `investment_date` to today, computing each period's accrual, marking completed months as paid (implicit automatic payouts), and absorbing any manual advance payments (from `transactions`) against future accruals.
 

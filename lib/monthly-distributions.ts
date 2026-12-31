@@ -318,10 +318,11 @@ function distributionAnnually(
   manualTxSum: number,
   asOf: Date,
 ): AllocationDistributionResult {
-  const lastYearEnd = new Date(Date.UTC(asOf.getUTCFullYear() - 1, 11, 31));
-  const annualPaidEnd = new Date(Math.min(effEnd.getTime(), lastYearEnd.getTime()));
+  // Accrual does not count its end date, so completed years end on this year's 1 January.
+  const yearStart = new Date(Date.UTC(asOf.getUTCFullYear(), 0, 1));
+  const annualPaidEnd = new Date(Math.min(effEnd.getTime(), yearStart.getTime()));
   const annualPaidAccrual =
-    invDate.getTime() <= lastYearEnd.getTime()
+    invDate.getTime() < yearStart.getTime()
       ? accrualBetween(basis, principal, invDate, invDate, annualPaidEnd)
       : 0;
   return {
@@ -702,7 +703,9 @@ export function computeAllocationDistribution(
 
   const core = validateAllocationCore(allocation, ref);
   if (!core.ok) {
-    return { ...EMPTY_DISTRIBUTION };
+    // Nothing accrues, for example on a note whose balance moved elsewhere, but the payments
+    // recorded on it were still made.
+    return { ...EMPTY_DISTRIBUTION, paidToDate: sumManualAmounts(extractManualTransactions(allocation)) };
   }
 
   const { invDate, effEnd, principal, basis, accruedInterest, manualTxs, manualTxSum } = core;

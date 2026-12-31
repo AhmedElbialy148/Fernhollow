@@ -110,7 +110,8 @@ const Index = () => {
       Object.entries(merged).forEach(([key, value]) => {
         if (value !== null && value !== undefined && value !== '') {
           if (Array.isArray(value)) {
-            if (value.length > 0) params.set(key, value.join(','))
+            // One param per value: addresses and company names contain commas.
+            value.forEach((item) => params.append(key, String(item)))
           } else {
             params.set(key, String(value))
           }
@@ -254,7 +255,8 @@ const Index = () => {
       Object.entries(merged).forEach(([key, value]) => {
         if (value !== null && value !== undefined && value !== '') {
           if (Array.isArray(value)) {
-            if (value.length > 0) params.set(key, value.join(','))
+            // One param per value: addresses and company names contain commas.
+            value.forEach((item) => params.append(key, String(item)))
           } else {
             params.set(key, String(value))
           }

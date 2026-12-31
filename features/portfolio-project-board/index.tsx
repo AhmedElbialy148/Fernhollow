@@ -91,7 +91,7 @@ const Index = () => {
   const SEARCH_DEBOUNCE_MS = 300;
 
   const loadProjects = async (filterParams?: Record<string, any>) => {
-    setIsLoading(true)
+    if (!filterParams?.silent) setIsLoading(true)
     setError(null)
     
     const currentFilters = filterParams?.filters ?? filters;
@@ -395,6 +395,7 @@ const Index = () => {
               setIsPanelOpen={setIsPanelOpen}
               handleRowClick={handleRowClick}
               onDataUpdate={handleDataUpdate}
+              onReload={() => loadProjectsRef.current({ silent: true })}
               viewMode={viewMode}
               onViewModeChange={handleViewModeChange}
               onFilterApply={handleFilterApply}

@@ -1,5 +1,6 @@
 import { createAdminClient } from "@/lib/supabase/server";
 import { UPLOAD_FIELD_NAMES } from "@/lib/csv-import/constants";
+import { findCsvBundleProblem } from "@/lib/csv-import/analyze";
 import { ingestCsvBundle } from "@/lib/csv-import/ingest";
 import {
   CsvSnapshotNotFoundError,
@@ -104,6 +105,11 @@ async function csvImportHandler(request: NextRequest) {
         { error: "Use Content-Type application/json or multipart/form-data" },
         { status: 415 },
       );
+    }
+
+    const problem = findCsvBundleProblem(bundle);
+    if (problem) {
+      return NextResponse.json({ error: `${problem} Nothing was changed.` }, { status: 400 });
     }
 
     const supabase = await createAdminClient();

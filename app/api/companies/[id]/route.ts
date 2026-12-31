@@ -1,6 +1,5 @@
 import { createAdminClient } from "@/lib/supabase/server";
 import { ModuleKey } from "@/lib/constants";
-import { fetchActiveConstructionProjectStatusId } from "@/lib/project-status-server";
 import { NextResponse } from "next/server";
 import { defineRoute } from "@/shared/api/run-route";
 import { requireAuth, requirePermission } from "@/shared/api/guards/rbac";
@@ -68,7 +67,8 @@ export const PUT = defineRoute({
 
 /**
  * DELETE /api/companies/[id]
- * Returns 409 with activeProjects when the company has active projects linked to it.
+ * Returns 409 with activeProjects when any project belongs to the company, whatever its status:
+ * the database refuses to delete a company that a project still points to.
  */
 export const DELETE = defineRoute({
   guards: [requireAuth({ allowInDemo: true }), requirePermission(ModuleKey.DROPDOWN_CONFIGURATION, "can_delete")],
@@ -77,16 +77,10 @@ export const DELETE = defineRoute({
     const { id } = ctx.params;
     const db = await createAdminClient();
 
-    const acStatusId = await fetchActiveConstructionProjectStatusId(db);
-    if (!acStatusId) {
-      return NextResponse.json({ error: "Active Construction project status is not configured" }, { status: 500 });
-    }
-
     const { data: activeProjects, error: fetchError } = await db
       .from("projects")
       .select("id, address, project_status:project_statuses(name)")
-      .eq("company_id", id)
-      .eq("project_status_id", acStatusId);
+      .eq("company_id", id);
 
     if (fetchError) {
       return NextResponse.json({ error: fetchError.message }, { status: 500 });
@@ -100,7 +94,7 @@ export const DELETE = defineRoute({
       };
       return NextResponse.json(
         {
-          error: "Company cannot be deleted because it has active projects linked to it.",
+          error: "Company cannot be deleted because it has projects linked to it.",
           code: "HAS_ACTIVE_PROJECTS",
           activeProjects: activeProjects.map(
             (p: { id: string; address: string; project_status?: Embed }) => ({

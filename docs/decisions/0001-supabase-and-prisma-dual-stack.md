@@ -7,7 +7,7 @@
 
 ## Context
 
-Fernhollow needs a Postgres database, an auth provider, and a way to keep the schema source-controlled. The team is small (one to two engineers + AI assistance) and wants to ship product features, not run database infrastructure.
+Fernhollow needs a Postgres database, an auth provider, and a way to keep the schema source-controlled. The priority is shipping product features, not running database infrastructure.
 
 Two questions had to be answered together:
 

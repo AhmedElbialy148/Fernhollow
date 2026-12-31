@@ -2,7 +2,7 @@
 
 A web app for running a real estate investment business: property projects, the private investors who fund them, and the interest each investor is owed.
 
-> Portfolio version of a system built for a real client. Fernhollow Property Group is fictional, and every person, company, address and amount in the demo data is invented.
+> Portfolio project. Fernhollow Property Group is fictional, and every person, company, address and amount in the demo data is invented.
 
 ![Dashboard](docs/images/dashboard.png)
 
@@ -10,8 +10,7 @@ A web app for running a real estate investment business: property projects, the 
 |---|---|
 | ![Project board](docs/images/project-board.png) | ![Investors](docs/images/investors.png) |
 
-<!-- TODO: add the live demo link -->
-<!-- TODO: add "My role": the parts you personally built. This was a team project. -->
+**Live demo:** [fernhollow-xi.vercel.app](https://fernhollow-xi.vercel.app/)
 
 ## The problem
 

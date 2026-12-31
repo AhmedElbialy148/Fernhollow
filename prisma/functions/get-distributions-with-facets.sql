@@ -218,6 +218,8 @@ BEGIN
       AND (p_project_ids IS NULL OR a.project_id = ANY(p_project_ids))
   ),
 
+  -- _dist_accrual does not count its end date, so a period that includes its last day ends
+  -- on the day after. Mirrors the month slices in lib/monthly-distributions.ts.
   alloc_computed AS (
     SELECT
       ab.*,
@@ -228,22 +230,22 @@ BEGIN
            THEN _dist_accrual(ab.interest_rate_percentage, ab.accrual_principal, ab.inv_date, ab.maturity_date)
            ELSE 0 END as accrued_to_maturity,
       CASE WHEN ab.has_valid_inv AND ab.pt = 'monthly' AND ab.inv_date <= v_monthly_paid_end
-           THEN _dist_accrual(ab.interest_rate_percentage, ab.accrual_principal, ab.inv_date, LEAST(ab.eff_end, v_monthly_paid_end))
+           THEN _dist_accrual(ab.interest_rate_percentage, ab.accrual_principal, ab.inv_date, LEAST(ab.eff_end, v_monthly_paid_end + 1))
            ELSE 0 END as monthly_paid_accrual,
       CASE WHEN ab.has_valid_inv AND ab.pt = 'annually' AND ab.inv_date <= v_annual_paid_end
-           THEN _dist_accrual(ab.interest_rate_percentage, ab.accrual_principal, ab.inv_date, LEAST(ab.eff_end, v_annual_paid_end))
+           THEN _dist_accrual(ab.interest_rate_percentage, ab.accrual_principal, ab.inv_date, LEAST(ab.eff_end, v_annual_paid_end + 1))
            ELSE 0 END as annual_paid_accrual,
       CASE WHEN v_has_month AND ab.has_valid_inv AND ab.pt = 'monthly'
                 AND v_month_end >= ab.inv_date AND v_month_start <= ab.eff_end
            THEN _dist_accrual(ab.interest_rate_percentage, ab.accrual_principal,
-                  GREATEST(v_month_start, ab.inv_date), LEAST(v_month_end, ab.eff_end))
+                  GREATEST(v_month_start, ab.inv_date), LEAST(v_month_end + 1, ab.eff_end))
            ELSE NULL END as month_accrual_monthly,
       CASE WHEN v_has_month AND ab.has_valid_inv AND ab.pt = 'annually'
                 AND make_date(p_filter_year, 12, 31) >= ab.inv_date
                 AND make_date(p_filter_year, 1, 1) <= ab.eff_end
            THEN _dist_accrual(ab.interest_rate_percentage, ab.accrual_principal,
                   GREATEST(make_date(p_filter_year, 1, 1), ab.inv_date),
-                  LEAST(make_date(p_filter_year, 12, 31), ab.eff_end))
+                  LEAST(make_date(p_filter_year + 1, 1, 1), ab.eff_end))
            ELSE NULL END as year_accrual_annually,
       (v_has_month AND ab.pt = 'at maturity' AND ab.maturity_date IS NOT NULL
         AND EXTRACT(YEAR FROM ab.maturity_date)::int = p_filter_year

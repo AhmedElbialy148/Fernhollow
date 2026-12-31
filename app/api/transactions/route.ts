@@ -187,9 +187,15 @@ async function postTransactionHandler(
       .insert(insertPayload)
       .select("*, to_org:orgs(*), allocation:allocations(*, investor_org:orgs(*), project:projects(*, company:companies(*)))")
       .single();
-    const mapped = mapTransactionVariables([result]);
+    if (createError || !result) {
+      console.error("Error creating transaction:", createError);
+      return NextResponse.json({ error: "Failed to create transaction" }, { status: 500 });
+    }
 
-    return NextResponse.json({ message: "Transaction created successfully", data: mapped, error: createError }, { status: 201 });
+    return NextResponse.json(
+      { message: "Transaction created successfully", data: mapTransactionVariables([result]), error: null },
+      { status: 201 },
+    );
   } catch (error: any) {
     console.error("Error creating transaction:", error);
     if (error.message?.includes("not found")) {
@@ -234,7 +240,7 @@ function validatePostTransactionData(data: any): {
   ) {
     return { valid: false, error: "amount is required and must be a number" };
   }
-  if (Number(data.amount) <= 0) {
+  if (!(Number(data.amount) > 0)) {
     return { valid: false, error: "amount must be greater than 0" };
   }
   return { valid: true };
@@ -257,7 +263,7 @@ function validateCloseoutTransactionData(data: any): {
   ) {
     return { valid: false, error: "amount is required and must be a number" };
   }
-  if (Number(data.amount) <= 0) {
+  if (!(Number(data.amount) > 0)) {
     return { valid: false, error: "amount must be greater than 0" };
   }
   return { valid: true };

@@ -21,6 +21,8 @@ export interface AdminUserTableItem {
   email: string;
   phone: string;
   role?: string;
+  /** The org that `role` belongs to. */
+  org_id?: string;
 }
 
 ////////////////////////////////////

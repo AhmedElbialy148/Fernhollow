@@ -37,7 +37,7 @@ const EPSILON = 0.01;
 const SOURCE_SELECT =
   "id, investor_org_id, project_id, company_id, allocation_amount, accrual_basis_amount, " +
   "interest_rate_percentage, investment_type, investment_date, note_maturity_date, status, " +
-  "inactive_date, payment_term, investment_method, transactions(amount, transfer_date, created_at)";
+  "inactive_date, payment_term, investment_method, investor_org:orgs(note_expiration_date), transactions(amount, transfer_date, created_at)";
 
 /**
  * The source row as selected above. Declared explicitly because the nested `transactions`
@@ -58,6 +58,7 @@ type SourceAllocationRow = {
   inactive_date: string | null;
   payment_term: string | null;
   investment_method: string | null;
+  investor_org: { note_expiration_date: string | null } | null;
   transactions: { amount: number; transfer_date: string | null; created_at: string | null }[] | null;
 };
 
@@ -222,13 +223,15 @@ export const POST = defineRoute({
       // move leaves the remainder live, which is the whole point of not closing the project.
       const remainingPrincipal = availablePrincipal - principalMoved;
       const fullyMoved = remainingPrincipal <= EPSILON;
+      const sourceBasis = Number(source.accrual_basis_amount) || availablePrincipal;
 
       const sourceUpdate: Record<string, unknown> = fullyMoved
-        ? { status: AllocationStatusEnum.INACTIVE, inactive_date: date, allocation_amount: 0 }
+        ? { status: AllocationStatusEnum.INACTIVE, inactive_date: date, allocation_amount: 0, accrual_basis_amount: null }
         : {
             allocation_amount: remainingPrincipal,
-            // Keep the basis in step so the remainder does not accrue on the pre-move figure.
-            accrual_basis_amount: remainingPrincipal,
+            // Keep the basis in step so the remainder does not accrue on the pre-move figure,
+            // but never raise it: interest moved here earlier must not start earning interest.
+            accrual_basis_amount: Math.min(sourceBasis, remainingPrincipal),
           };
 
       const { error: updateError } = await db

@@ -132,9 +132,6 @@ function DashboardPageContent() {
       bg-background/20 backdrop-blur-sm z-[50] print:hidden'>
         <PageHeader />
         <ActionButtons
-          appfolioUrl="https://appfolio.com"
-          quickbooksUrl="https://quickbooks.intuit.com"
-          buildertrendUrl="https://buildertrend.net"
           onExportPDF={() => window.print()}
           exportDisabled={isLoading || !summary}
         />

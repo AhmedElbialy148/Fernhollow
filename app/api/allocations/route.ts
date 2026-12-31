@@ -36,18 +36,27 @@ const ALLOWED_ALLOCATION_UPDATE_FIELDS = [
  * routes.
  *
  * @param body - the raw request body for one allocation update
- * @param existing - the current row (for the active→inactive transition)
+ * @param existing - the current row (for the active→inactive transition and the accrual basis)
  * @returns a payload containing only allowlisted, normalized fields
  */
 export function buildAllocationUpdateData(
   body: any,
-  existing: { status?: string | null },
+  existing: { status?: string | null; allocation_amount?: unknown; accrual_basis_amount?: unknown },
 ): Record<string, unknown> {
   const update: Record<string, unknown> = {};
   for (const key of ALLOWED_ALLOCATION_UPDATE_FIELDS) {
     if (body[key] !== undefined) update[key] = body[key];
   }
-  if (update.allocation_amount !== undefined) update.allocation_amount = Number(update.allocation_amount);
+  if (update.allocation_amount !== undefined) {
+    const amount = Number(update.allocation_amount);
+    update.allocation_amount = amount;
+    // Interest accrues on the basis when there is one, so it has to follow the edited amount.
+    const basis = Number(existing.accrual_basis_amount) || 0;
+    if (basis > 0) {
+      const newBasis = basis + amount - (Number(existing.allocation_amount) || 0);
+      update.accrual_basis_amount = newBasis > 0 ? newBasis : null;
+    }
+  }
   if (update.interest_rate_percentage !== undefined)
     update.interest_rate_percentage = Number(update.interest_rate_percentage);
   if (update.profit_split_percentage !== undefined && update.profit_split_percentage !== null)

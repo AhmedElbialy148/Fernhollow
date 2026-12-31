@@ -16,16 +16,24 @@ interface UserSliderEditContainerProps {
   onCancel?: () => void
 }
 
+/** The table shows 'N/A' for a missing name or email. The form must not save that as the value. */
+function toFormData(user: AdminUserTableItem): AdminUserTableItem {
+  const orEmpty = (value: string) => (value === 'N/A' ? '' : value)
+  return { ...user, name: orEmpty(user.name), email: orEmpty(user.email) }
+}
+
 const UserSliderEditContainer = ({ selectedUser, onSuccess, onCancel }: UserSliderEditContainerProps) => {
   const roles = useAppSelector((state) => state.role.roles)
   const usersHook = useUsers()
-  const [formData, setFormData] = useState<AdminUserTableItem>(selectedUser || {} as AdminUserTableItem)
+  const [formData, setFormData] = useState<AdminUserTableItem>(selectedUser ? toFormData(selectedUser) : {} as AdminUserTableItem)
   const [isSubmitting, setIsSubmitting] = useState(false)
+  const [error, setError] = useState<string | null>(null)
 
   // Update formData when selectedUser changes
   useEffect(() => {
     if (selectedUser) {
-      setFormData(selectedUser)
+      setFormData(toFormData(selectedUser))
+      setError(null)
     }
   }, [selectedUser])
 
@@ -41,17 +49,21 @@ const UserSliderEditContainer = ({ selectedUser, onSuccess, onCancel }: UserSlid
             (r.name || r.key)?.toLowerCase() === formData.role?.toLowerCase()
         )?.id
       : undefined
+    const saved = toFormData(selectedUser)
     const payload = {
-      name: formData.name,
-      email: formData.email,
-      phone: formData.phone || undefined,
-      ...(roleId && { role_id: roleId }),
+      ...(formData.name !== saved.name && { name: formData.name }),
+      ...(formData.email !== saved.email && { email: formData.email }),
+      phone: formData.phone || null,
+      ...(roleId && formData.role !== saved.role && { role_id: roleId, org_id: saved.org_id }),
     }
+    setError(null)
     setIsSubmitting(true)
     try {
       const updated = await usersHook.update(selectedUser.id, payload)
       if (updated) {
         onSuccess?.(updated)
+      } else {
+        setError(usersHook.error ?? 'Failed to update user.')
       }
     } finally {
       setIsSubmitting(false)
@@ -80,6 +92,10 @@ const UserSliderEditContainer = ({ selectedUser, onSuccess, onCancel }: UserSlid
           {isSubmitting ? 'Saving…' : 'Save'}
         </PrimaryButton>
       </div>
+
+      {error && (
+        <div className="rounded-md bg-destructive/10 text-destructive text-sm p-2">{error}</div>
+      )}
 
       <div className="space-y-4 p-4">
       {/* User Edit Form */}

@@ -3,9 +3,12 @@ import { ModuleKey } from "@/lib/constants";
 import { parseIsoDateOnly, sanitizeSearchTerm } from "@/lib/utils";
 import { computeVisibleProjectIds, partnerProjectFilter, visibleAllocations } from "@/lib/projects-visibility";
 import { NextResponse } from "next/server";
-import { mapAllocationsVariables } from "../allocations/route";
+import { computeProjectBoardMetrics } from "@/lib/calculations";
 import { defineRoute } from "@/shared/api/run-route";
 import { requireAuth, requirePermission, asAppPrincipal } from "@/shared/api/guards/rbac";
+
+/** Matches no row, so a search that finds no organization returns nothing instead of everything. */
+const NO_MATCH_ID = "00000000-0000-0000-0000-000000000000";
 
 /**
  * GET /api/projects
@@ -32,7 +35,7 @@ export const GET = defineRoute({
     const db = await createAdminClient();
     let query = db
       .from("projects")
-      .select("*, company:companies(*), allocations(*, transactions(*)), lender_org:orgs!lender_org_id(*), realtor_org:orgs!realtor_org_id(*), contractor_org:orgs!contractor_org_id(*), title_company:title_companies(*), project_status:project_statuses(*)", { count: "exact" })
+      .select("*, company:companies(*), allocations(*, investor_org:orgs(note_expiration_date), transactions(*)), lender_org:orgs!lender_org_id(*), realtor_org:orgs!realtor_org_id(*), contractor_org:orgs!contractor_org_id(*), title_company:title_companies(*), project_status:project_statuses(*)", { count: "exact" })
       .order("sort_order", { ascending: true, foreignTable: "project_statuses" })
       .order("manual_sorting", { ascending: true, nullsFirst: true })
       .order("created_at", { ascending: true });
@@ -94,17 +97,17 @@ export const GET = defineRoute({
     if (lenderSearch) {
       const { data: orgs } = await db.from("orgs").select("id").ilike("name", `%${lenderSearch.toLowerCase()}%`);
       const oids = (orgs ?? []).map((o: any) => o.id);
-      if (oids.length) query = query.in("lender_org_id", oids);
+      query = query.in("lender_org_id", oids.length ? oids : [NO_MATCH_ID]);
     }
     if (realtorSearch) {
       const { data: orgs } = await db.from("orgs").select("id").ilike("name", `%${realtorSearch.toLowerCase()}%`);
       const oids = (orgs ?? []).map((o: any) => o.id);
-      if (oids.length) query = query.in("realtor_org_id", oids);
+      query = query.in("realtor_org_id", oids.length ? oids : [NO_MATCH_ID]);
     }
     if (contractorSearch) {
       const { data: orgs } = await db.from("orgs").select("id").ilike("name", `%${contractorSearch.toLowerCase()}%`);
       const oids = (orgs ?? []).map((o: any) => o.id);
-      if (oids.length) query = query.in("contractor_org_id", oids);
+      query = query.in("contractor_org_id", oids.length ? oids : [NO_MATCH_ID]);
     }
 
     const arvFrom = searchParams.get("after_repair_value_filter_from");
@@ -309,17 +312,14 @@ export const POST = defineRoute({
 export function mapProjectsVariables(projectsList: any[]) {
   if (!projectsList || !Array.isArray(projectsList)) return [];
   return projectsList.map((project) => {
-    const allocations = project.allocations || [];
-    const modifiedProjectAllocations = allocations.length > 0 ? mapAllocationsVariables(allocations) : [];
-    const investor_current_value = modifiedProjectAllocations.reduce((acc: number, a: any) => acc + (a.current_investment || 0), 0);
-    const investor_capital = modifiedProjectAllocations.reduce((acc: number, a: any) => acc + (a.allocation_amount || 0), 0);
     const purchasePrice = project.purchase_price ? Number(project.purchase_price) : 0;
     const rehabBudget = project.rehab_budget ? Number(project.rehab_budget) : 0;
     const afterRepairValue = project.after_repair_value ? Number(project.after_repair_value) : 0;
     const mortgageAmount = project.mortgage_amount ? Number(project.mortgage_amount) : 0;
     const total_cost = purchasePrice + rehabBudget;
-    const equity = afterRepairValue - (mortgageAmount + investor_current_value);
-    const leverage_percentage = afterRepairValue > 0 ? (mortgageAmount + investor_current_value) / afterRepairValue : 0;
+    // Same formula as the board and the dashboard: principal plus interest not yet paid.
+    const { equity, investor_current_value, investor_capital, leverage_percentage } =
+      computeProjectBoardMetrics(afterRepairValue, mortgageAmount, project.allocations ?? []);
     return {
       ...project,
       total_cost,

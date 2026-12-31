@@ -9,13 +9,18 @@ export async function fetchNonSoldProjectStatusIds(db: AdminDbClient): Promise<s
   return (data ?? []).map((r) => r.id as string);
 }
 
-/** Single status id for legacy “active construction only” company delete guard. */
-export async function fetchActiveConstructionProjectStatusId(db: AdminDbClient): Promise<string | null> {
-  const { data, error } = await db
+/**
+ * Makes one status the default and returns it. The database allows a single default, so the
+ * old one is cleared first. Call this last, after everything that can still fail.
+ */
+export async function makeDefaultStatus(db: AdminDbClient, id: string) {
+  const { error: clearError } = await db
     .from("project_statuses")
-    .select("id")
-    .eq("name", "Active Construction")
-    .maybeSingle();
-  if (error) throw new Error(error.message);
-  return (data?.id as string | undefined) ?? null;
+    .update({ is_default: false })
+    .eq("is_default", true)
+    .neq("id", id);
+  if (clearError) throw clearError;
+  const { data, error } = await db.from("project_statuses").update({ is_default: true }).eq("id", id).select().single();
+  if (error) throw error;
+  return data;
 }

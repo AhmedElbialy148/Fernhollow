@@ -8,8 +8,8 @@ import { requireAuth, requirePermission } from "@/shared/api/guards/rbac";
  * POST /api/projects/[id]/close
  *
  * Closes the project: stamps `closing_date`, moves it into the Closed Properties
- * column, marks all allocations under the project as inactive (with
- * inactive_date = today), and sets covered_amount = amount for all transactions
+ * column, marks the live allocations under the project as inactive (with
+ * inactive_date = today; ones settled earlier keep their own date), and sets covered_amount = amount for all transactions
  * belonging to those allocations.
  *
  * `closing_date` is the lifecycle flag — the record that this flow actually ran.
@@ -88,7 +88,9 @@ export const POST = defineRoute({
           status: AllocationStatusEnum.INACTIVE,
           inactive_date: today,
         })
-        .in("id", allocationIds);
+        .in("id", allocationIds)
+        // Interest stops on inactive_date, so moving it would add interest to a settled note.
+        .neq("status", AllocationStatusEnum.INACTIVE);
 
       if (updateAllocError) {
         return NextResponse.json(

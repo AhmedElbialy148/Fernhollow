@@ -74,8 +74,6 @@ const DistributionViewWrapper = ({
   }
 
   const handleRowClick = (allocation: Allocation) => {
-    const amountDue = allocation.amountDue ?? 0
-    if (amountDue <= 0) return
     setSelectedAllocation(allocation)
     setIsSliderOpen(true)
   }

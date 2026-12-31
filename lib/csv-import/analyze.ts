@@ -99,6 +99,18 @@ function buildJobBoardAddressMap(jobRows: Record<string, string>[]): {
   return { map, duplicates };
 }
 
+/**
+ * Why this bundle must not be imported, or null when it is usable. Call it before the wipe:
+ * a wrong or empty file would otherwise delete everything and put nothing back.
+ */
+export function findCsvBundleProblem(bundle: CsvImportBundle): string | null {
+  const { jobBoard, investingEntities, positions } = analyzeCsvBundle(bundle);
+  if (jobBoard.projectRows === 0) return "The Job Board file has no usable projects.";
+  if (investingEntities.orgsToCreate === 0) return "The Investing Entities file has no usable investors.";
+  if (positions.matched === 0) return "No row in the Positions file matches a project in the Job Board file.";
+  return null;
+}
+
 /** Analyze a bundle without touching the database. Never throws on bad data — it reports it. */
 export function analyzeCsvBundle(bundle: CsvImportBundle): CsvImportAnalysis {
   const warnings: string[] = [];

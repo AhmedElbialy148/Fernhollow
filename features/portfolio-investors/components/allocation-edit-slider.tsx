@@ -131,6 +131,7 @@ export default function AllocationEditSlider({ allocation, onSuccess, onCancel, 
         investment_type: type,
         profit_split_percentage: profitSplit ? Number(profitSplit) : undefined,
         payment_term: paymentTerm,
+        status,
         note_maturity_date: maturityDate
           ? formatDDMMYYYY(maturityDate)
           : undefined,

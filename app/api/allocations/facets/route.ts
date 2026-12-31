@@ -44,7 +44,7 @@ const MAX_LIMIT = 100;
 const FETCH_CAP = 10_000;
 
 const FACETS_SELECT =
-  "id, created_at, investor_org_id, project_id, allocation_amount, interest_rate_percentage, note_maturity_date, investor_org:orgs(name, note_expiration_date), project:projects(address, company_id, company:companies(id, name)), created_by:users(email)";
+  "id, created_at, investor_org_id, project_id, allocation_amount, interest_rate_percentage, note_maturity_date, investor_org:orgs(name, note_expiration_date, org_members(created_at, role:roles(key), user:users(email))), project:projects(address, company_id, company:companies(id, name))";
 
 type NewsletterApiRow = NewsletterTrackerRow;
 
@@ -122,7 +122,7 @@ export const GET = defineRoute({
 
     const db = await createAdminClient();
     let query = db.from("allocations").select(FACETS_SELECT).limit(FETCH_CAP);
-    if (!isInternalUser && userOrgIds.length > 0) {
+    if (!isInternalUser) {
       query = query.in("investor_org_id", userOrgIds);
     }
 

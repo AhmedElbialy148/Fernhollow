@@ -1,5 +1,6 @@
 import { createAdminClient } from "@/lib/supabase/server";
 import { ModuleKey } from "@/lib/constants";
+import { makeDefaultStatus } from "@/lib/project-status-server";
 import { NextResponse } from "next/server";
 import { defineRoute } from "@/shared/api/run-route";
 import { requireAuth, requirePermission } from "@/shared/api/guards/rbac";
@@ -7,9 +8,10 @@ import { requireAuth, requirePermission } from "@/shared/api/guards/rbac";
 /**
  * GET /api/project-statuses
  * Ordered by sort_order, then name.
+ * Board viewers may read them too: the board has one column per status.
  */
 export const GET = defineRoute({
-  guards: [requireAuth(), requirePermission(ModuleKey.DROPDOWN_CONFIGURATION, "can_view")],
+  guards: [requireAuth(), requirePermission([ModuleKey.PROJECT_BOARD, ModuleKey.DROPDOWN_CONFIGURATION], "can_view")],
   handler: async function listProjectStatuses(request) {
   try {
     const { searchParams } = new URL(request.url);
@@ -68,19 +70,13 @@ export const POST = defineRoute({
     const db = await createAdminClient();
 
     const wantDefault = Boolean(is_default);
-    if (wantDefault) {
-      const { error: clearErr } = await db.from("project_statuses").update({ is_default: false }).eq("is_default", true);
-      if (clearErr) {
-        return NextResponse.json({ error: clearErr.message }, { status: 500 });
-      }
-    }
-
     const insertRow: Record<string, unknown> = {
       name: name.trim(),
       color_bg: color_bg ?? null,
       color_text: color_text ?? null,
       sort_order: typeof sort_order === "number" && Number.isFinite(sort_order) ? Math.trunc(sort_order) : 0,
-      is_default: wantDefault,
+      // Made the default below, once the insert worked: only one row may have it.
+      is_default: false,
       // Defaults to true: a new status counts toward the portfolio totals unless opted out.
       include_in_arv: include_in_arv === undefined ? true : Boolean(include_in_arv),
     };
@@ -91,7 +87,7 @@ export const POST = defineRoute({
       return NextResponse.json({ error: error.message }, { status: 500 });
     }
 
-    return NextResponse.json(row, { status: 201 });
+    return NextResponse.json(wantDefault ? await makeDefaultStatus(db, row.id) : row, { status: 201 });
   } catch (error: unknown) {
     console.error("Error creating project status:", error);
     return NextResponse.json({ error: "Failed to create project status" }, { status: 500 });

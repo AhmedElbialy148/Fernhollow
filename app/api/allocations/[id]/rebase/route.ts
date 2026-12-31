@@ -2,8 +2,8 @@
  * POST /api/allocations/[id]/rebase
  *
  * Capitalizes a compounding note: settles the current position and opens a new one in the
- * **same project** whose principal is the old principal plus the interest accrued up to the
- * anniversary. Interest then accrues on that grown principal.
+ * **same project** whose principal is the old principal plus the unpaid interest accrued up to
+ * the anniversary. Interest then accrues on that grown principal.
  *
  * Why re-basing rather than compounding in the formula: AppFolio capitalizes exactly this
  * way, so imported principals already contain prior interest. Two of them reproduce
@@ -37,7 +37,7 @@ import { parseUTCDate, todayUTC } from "@/lib/utils";
 const SOURCE_SELECT =
   "id, investor_org_id, project_id, company_id, allocation_amount, accrual_basis_amount, " +
   "interest_rate_percentage, investment_type, investment_date, note_maturity_date, status, " +
-  "inactive_date, payment_term, investment_method";
+  "inactive_date, payment_term, investment_method, transactions(amount)";
 
 /** The source row as selected above. */
 type RebaseSourceRow = {
@@ -55,6 +55,7 @@ type RebaseSourceRow = {
   inactive_date: string | null;
   payment_term: string | null;
   investment_method: string | null;
+  transactions: { amount: number | string }[] | null;
 };
 
 export const POST = defineRoute({
@@ -119,14 +120,28 @@ export const POST = defineRoute({
       const currentBasis = Number(source.accrual_basis_amount) || Number(source.allocation_amount) || 0;
       const position = Number(source.allocation_amount) || 0;
       const grownBasis = reBasedPrincipal(basis, currentBasis, invDate, capitalizationDate);
-      const capitalizedInterest = grownBasis - currentBasis;
+      const accruedInterest = grownBasis - currentBasis;
 
-      if (capitalizedInterest <= 0) {
+      if (accruedInterest <= 0) {
         return NextResponse.json(
           { error: "No interest has accrued to capitalize" },
           { status: 400 },
         );
       }
+
+      // Interest already paid out has left the position, so only the rest is added to it.
+      // Same rule as the reallocate route: available interest = accrued - paid.
+      const paid = (source.transactions ?? []).reduce((sum, t) => sum + (Number(t.amount) || 0), 0);
+      if (paid > accruedInterest + 0.01) {
+        // The excess belongs to the next period, and the new allocation would lose it.
+        return NextResponse.json(
+          {
+            error: `Payments on this allocation (${paid.toFixed(2)}) exceed the interest being capitalized (${accruedInterest.toFixed(2)}). Correct the payments first.`,
+          },
+          { status: 409 },
+        );
+      }
+      const capitalizedInterest = Math.max(0, accruedInterest - paid);
 
       // The new position carries the whole balance forward, and from here it is all
       // principal — that is what capitalizing means — so basis and amount are equal.
@@ -163,7 +178,14 @@ export const POST = defineRoute({
 
       const { error: updateError } = await db
         .from("allocations")
-        .update({ status: AllocationStatusEnum.INACTIVE, inactive_date: capDateStr })
+        .update({
+          status: AllocationStatusEnum.INACTIVE,
+          inactive_date: capDateStr,
+          // The new allocation holds the whole balance. Totals add up every allocation,
+          // settled ones too, so a balance left here would be counted twice.
+          allocation_amount: 0,
+          accrual_basis_amount: null,
+        })
         .eq("id", source.id);
 
       if (updateError) {

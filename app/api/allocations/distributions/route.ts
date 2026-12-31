@@ -93,6 +93,12 @@ export const GET = defineRoute({
       return Number.isNaN(n) ? null : n;
     };
 
+    /** One param per value, never split on commas: addresses and company names contain them. */
+    const listParam = (key: string): string[] | null => {
+      const values = searchParams.getAll(key).map((s) => s.trim()).filter(Boolean);
+      return values.length > 0 ? values : null;
+    };
+
     const db = await createAdminClient();
 
     const { data: rpcResult, error } = await db.rpc("get_distributions_with_facets", {
@@ -102,11 +108,11 @@ export const GET = defineRoute({
       p_is_internal: isInternalUser,
       p_investor_org_ids: searchParams.get("investorOrgIds")?.split(",").filter(Boolean) ?? null,
       p_project_ids: searchParams.get("projectIds")?.split(",").filter(Boolean) ?? null,
-      p_company_names: searchParams.get("company_names")?.split(",").map((s) => s.trim()).filter(Boolean) ?? null,
+      p_company_names: listParam("company_names"),
       p_investor_search: searchParams.get("investor_search") || null,
-      p_property_items: searchParams.get("property")?.split(",").map((s) => s.trim()).filter(Boolean) ?? null,
-      p_type_items: searchParams.get("type")?.split(",").map((s) => s.trim()).filter(Boolean) ?? null,
-      p_status_items: searchParams.get("status")?.split(",").map((s) => s.trim()).filter(Boolean) ?? null,
+      p_property_items: listParam("property"),
+      p_type_items: listParam("type"),
+      p_status_items: listParam("status"),
       p_date_start: searchParams.get("date_filter_start") || null,
       p_date_end: searchParams.get("date_filter_end") || null,
       p_maturity_date_start: searchParams.get("noteMaturityDate_filter_start") || null,

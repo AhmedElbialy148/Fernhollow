@@ -108,6 +108,8 @@ const InvestorDetailSliderContent: React.FC<InvestorDetailSliderContentProps> = 
   const [sendEmail, setSendEmail] = useState(false)
   const [confirming, setConfirming] = useState(false)
   const [confirmError, setConfirmError] = useState<string | null>(null)
+  /** Steps left of a closeout that failed after some money was recorded. Confirm resumes here, so nothing is paid or moved twice. */
+  const unfinished = useRef<{ allocId: string; steps: (() => Promise<void>)[] } | null>(null)
 
   /**
    * The investor's whole position: principal plus interest that has accrued and not been
@@ -250,6 +252,12 @@ const InvestorDetailSliderContent: React.FC<InvestorDetailSliderContentProps> = 
     if (!res.ok) throw new Error(data.error ?? 'Failed to reallocate')
   }
 
+  /** The hook returns null instead of throwing, so a failed update has to be raised here. */
+  const settle = async (allocId: string, today: string) => {
+    const updated = await updateAllocation(allocId, { status: 'inactive', inactive_date: today })
+    if (!updated) throw new Error('Failed to settle the allocation')
+  }
+
   const handleConfirm = async () => {
     if (!selectedAllocation || selectedAllocationMode == null) return
     const distNum = parseFloat(distributionAmount) || 0
@@ -258,30 +266,43 @@ const InvestorDetailSliderContent: React.FC<InvestorDetailSliderContentProps> = 
     const today = new Date().toISOString().slice(0, 10)
     setConfirmError(null)
     setConfirming(true)
+    let steps: (() => Promise<void>)[] = []
+    let completed = 0
+    const isResuming = unfinished.current?.allocId === allocId
     try {
       const validRows = reallocationProjects.filter((p) => p.projectId && p.amount > 0)
 
-      if (selectedAllocationMode === 'full-distribution') {
-        await payOut(allocId, toOrgId, totalAvailableBalance, today)
-        await updateAllocation(allocId, { status: 'inactive', inactive_date: today })
+      if (unfinished.current && isResuming) {
+        steps = unfinished.current.steps
+      } else if (selectedAllocationMode === 'full-distribution') {
+        steps = [() => payOut(allocId, toOrgId, totalAvailableBalance, today), () => settle(allocId, today)]
       } else if (selectedAllocationMode === 'full-reallocation') {
         if (validRows.length === 0) throw new Error('Select at least one project with amount')
         // The route settles the source itself once everything has moved, so there is no
         // separate status update here — that is what makes the pair atomic.
-        await reallocateRows(allocId, validRows, today)
+        steps = [() => reallocateRows(allocId, validRows, today)]
       } else if (selectedAllocationMode === 'split-distribution') {
-        if (distNum > 0) {
-          await payOut(allocId, toOrgId, distNum, today)
+        const moved = validRows.reduce((sum, row) => sum + row.amount, 0)
+        if (Math.abs(distNum + moved - totalAvailableBalance) > 0.02) {
+          throw new Error('The payout and the project amounts must add up to the total available balance')
         }
-        if (validRows.length > 0) {
-          await reallocateRows(allocId, validRows, today)
-        } else {
-          await updateAllocation(allocId, { status: 'inactive', inactive_date: today })
-        }
+        // Move first: the route only moves interest that is still unpaid, so a payout
+        // recorded before it would make the move fail with the payout already saved.
+        if (validRows.length > 0) steps.push(() => reallocateRows(allocId, validRows, today))
+        if (distNum > 0) steps.push(() => payOut(allocId, toOrgId, distNum, today))
+        steps.push(() => settle(allocId, today))
       }
+      for (const step of steps) {
+        await step()
+        completed += 1
+      }
+      unfinished.current = null
       onSuccess?.()
     } catch (e) {
-      setConfirmError(e instanceof Error ? e.message : 'Something went wrong')
+      const message = e instanceof Error ? e.message : 'Something went wrong'
+      const isPartlySaved = isResuming || completed > 0
+      unfinished.current = isPartlySaved ? { allocId, steps: steps.slice(completed) } : null
+      setConfirmError(isPartlySaved ? `${message}. The earlier steps were saved. Press Confirm again to finish the rest.` : message)
     } finally {
       setConfirming(false)
     }

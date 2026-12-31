@@ -57,11 +57,12 @@ const InvestorSliderEditContainer = ({ selectedInvestor, selectedOrg, initialAll
       ? selectedInvestor.name.label
       : (selectedInvestor?.name ?? '')
   )
+  // The investing entity, separate from its contact person above. One contact can front several.
+  const [entityName, setEntityName] = useState(() => selectedInvestor?.entityName ?? '')
   const [email, setEmail] = useState(() => String(selectedInvestor?.email ?? ''))
   // `<input type="date">` needs a bare YYYY-MM-DD; the API may hand back a full timestamp.
-  const [investmentDate, setInvestmentDate] = useState(() =>
-    String((selectedInvestor as { investmentDate?: string } | null)?.investmentDate ?? '').slice(0, 10),
-  )
+  // The investor list does not include this date, so it loads separately (null until then).
+  const [investmentDate, setInvestmentDate] = useState<string | null>(null)
   const [noteExpirationDate, setNoteExpirationDate] = useState(() =>
     String(selectedInvestor?.noteExpirationDate ?? '').slice(0, 10),
   )
@@ -88,8 +89,22 @@ const InvestorSliderEditContainer = ({ selectedInvestor, selectedOrg, initialAll
       parseRawUsPhoneDigits(String(selectedInvestor.phone ?? member?.phone ?? '')),
     )
     setNoteExpirationDate(String(selectedInvestor.noteExpirationDate ?? '').slice(0, 10))
-    setInvestmentDate(String((selectedInvestor as { investmentDate?: string }).investmentDate ?? '').slice(0, 10))
+    setEntityName(selectedInvestor.entityName ?? '')
   }, [selectedInvestor?.id, selectedOrg?.id])
+
+  useEffect(() => {
+    if (!selectedOrg?.id) return
+    let cancelled = false
+    setInvestmentDate(null)
+    fetch(`/api/orgs/${selectedOrg.id}`)
+      .then((res) => (res.ok ? res.json() : null))
+      .then((org) => {
+        // Keep a date typed while this was loading.
+        if (!cancelled && org) setInvestmentDate((prev) => prev ?? String(org.investment_date ?? '').slice(0, 10))
+      })
+      .catch(() => {})
+    return () => { cancelled = true }
+  }, [selectedOrg?.id])
 
   useEffect(() => {
     const orgId = selectedOrg?.id ?? null
@@ -110,6 +125,10 @@ const InvestorSliderEditContainer = ({ selectedInvestor, selectedOrg, initialAll
 
     const nameTrimmed = name.trim()
     const emailTrimmed = email.trim()
+    if (!entityName.trim()) {
+      setError('Entity name is required.')
+      return
+    }
     if (!emailTrimmed) {
       setError('Email is required.')
       return
@@ -127,9 +146,10 @@ const InvestorSliderEditContainer = ({ selectedInvestor, selectedOrg, initialAll
     setSubmitting(true)
     try {
       const orgUpdate = await orgsHook.update(selectedOrg.id, {
-        name: nameTrimmed,
+        name: entityName.trim(),
         note_expiration_date: noteExpirationDate || null,
-        investment_date: investmentDate || null,
+        // Not loaded means unknown: leave the saved date alone.
+        ...(investmentDate === null ? {} : { investment_date: investmentDate || null }),
       })
       if (orgUpdate === null) {
         setError(orgsHook.error ?? 'Failed to update organization.')
@@ -248,11 +268,22 @@ const InvestorSliderEditContainer = ({ selectedInvestor, selectedOrg, initialAll
       </div>
 
       <div className="space-y-4 p-4">
+          <GlassInput
+          value={entityName}
+          onChange={(e) => setEntityName(e.target.value)}
+          placeholder="Enter entity name"
+          label="Entity"
+          type="text"
+          theme="dark"
+          size="sm"
+          labelPosition="top"
+          required={false}
+        />
         <GlassInput
           value={name}
           onChange={(e) => setName(e.target.value)}
-          placeholder="Enter investor name"
-          label="Name"
+          placeholder="Enter contact name"
+          label="Contact name"
           type="text"
           theme="dark"
           size="sm"
@@ -277,7 +308,7 @@ const InvestorSliderEditContainer = ({ selectedInvestor, selectedOrg, initialAll
           allocation has no override of its own.
         */}
         <GlassInput
-          value={investmentDate}
+          value={investmentDate ?? ''}
           onChange={(e) => setInvestmentDate(e.target.value)}
           placeholder="YYYY-MM-DD"
           label="Investment Date"
@@ -290,7 +321,7 @@ const InvestorSliderEditContainer = ({ selectedInvestor, selectedOrg, initialAll
         <MaturityTermPicker
           value={noteExpirationDate}
           onChange={setNoteExpirationDate}
-          investmentDate={investmentDate}
+          investmentDate={investmentDate ?? ''}
           label="Maturity Date"
           hint="Applies to every allocation for this investor. A 2-year note dated 12 Sep 2025 matures 11 Sep 2027."
         />

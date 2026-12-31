@@ -1,5 +1,6 @@
 import { ModuleKey, RoleEnum, AllocationStatusEnum } from "@/lib/constants";
 import { createAdminClient } from "@/lib/supabase/server";
+import { normalizeEmail } from "@/lib/utils-server";
 import { fetchNonSoldProjectStatusIds } from "@/lib/project-status-server";
 import { NextResponse, type NextRequest } from "next/server";
 import { defineRoute } from "@/shared/api/run-route";
@@ -34,7 +35,11 @@ async function updateRealtorHandler(
   try {
     const { id: orgId } = ctx.params;
     const body = await request.json();
-    const { name, email, phone, color_bg, color_text } = body;
+    const { name, phone, color_bg, color_text } = body;
+    const email = typeof body.email === "string" ? normalizeEmail(body.email) : undefined;
+    if (email === "") {
+      return NextResponse.json({ error: "Email is required" }, { status: 400 });
+    }
 
     const db = await createAdminClient();
 
@@ -72,7 +77,8 @@ async function updateRealtorHandler(
     if (email !== undefined) updateData.email = email;
     if (phone !== undefined) updateData.phone = phone ?? null;
 
-    if (email !== undefined && email !== existingUser.email) {
+    const isNewEmail = email !== undefined && email !== existingUser.email;
+    if (isNewEmail) {
       const { data: otherUser } = await db
         .from("users")
         .select("id")
@@ -82,19 +88,20 @@ async function updateRealtorHandler(
       if (otherUser) {
         return NextResponse.json({ error: "This email is already in use" }, { status: 409 });
       }
+      // The login goes first: it is the step that can refuse the address.
+      const { error: authError } = await db.auth.admin.updateUserById(userId, { email });
+      if (authError) {
+        return NextResponse.json({ error: authError.message }, { status: 500 });
+      }
     }
 
     if (Object.keys(updateData).length > 0) {
       const { error: updateError } = await db.from("users").update(updateData).eq("id", userId);
       if (updateError) {
-        return NextResponse.json({ error: updateError.message }, { status: 500 });
-      }
-
-      if (email !== undefined && email !== existingUser.email) {
-        const { error: authError } = await db.auth.admin.updateUserById(userId, { email });
-        if (authError) {
-          return NextResponse.json({ error: authError.message }, { status: 500 });
+        if (isNewEmail && existingUser.email) {
+          await db.auth.admin.updateUserById(userId, { email: existingUser.email });
         }
+        return NextResponse.json({ error: updateError.message }, { status: 500 });
       }
     }
 

@@ -9,6 +9,7 @@ import {
 import {
   getDaysBetween,
   getDaysBetweenUTC,
+  parseUTCDate,
   toDateOnly,
 } from "./utils";
 
@@ -201,31 +202,34 @@ export function buildLeverageEquityChartRows(
 }
 
 /**
- * Count allocations maturing in `[rangeStart, rangeEnd]` inclusive.
+ * Active allocations maturing in `[rangeStart, rangeEnd]` inclusive, soonest first.
+ * Pass UTC dates without a time (see `todayUTC`), or notes maturing on the first day are missed.
  *
  * Uses the same precedence as the accrual engine's `effectiveMaturityDate`: the
  * allocation's own date when set, otherwise the investor's term
  * (`orgs.note_expiration_date`). Reading only the allocation column would under-report,
  * since maturity now lives on the investor for all but overridden notes.
  */
-export function countAllocationsWithMaturityInRange(
-  allocations: readonly {
+export function allocationsMaturingInRange<T extends {
+    status?: unknown;
     note_maturity_date?: unknown;
     /**
      * PostgREST types a to-one embed as an array even though it returns an object, so
      * both shapes are accepted and normalized below.
      */
     investor_org?: { note_expiration_date?: unknown } | { note_expiration_date?: unknown }[] | null;
-  }[],
+  }>(
+  allocations: readonly T[],
   rangeStart: Date,
   rangeEnd: Date
-): number {
-  return allocations.filter((a) => {
+): { allocation: T; maturity: Date }[] {
+  return allocations.flatMap((a) => {
+    if (String(a.status ?? "").toLowerCase() === "inactive") return [];
     const org = Array.isArray(a.investor_org) ? a.investor_org[0] : a.investor_org;
     const raw = a.note_maturity_date ?? org?.note_expiration_date ?? null;
-    const d = raw ? new Date(raw as string) : null;
-    return d != null && !Number.isNaN(d.getTime()) && d >= rangeStart && d <= rangeEnd;
-  }).length;
+    const maturity = raw ? parseUTCDate(String(raw)) : null;
+    return maturity && maturity >= rangeStart && maturity <= rangeEnd ? [{ allocation: a, maturity }] : [];
+  }).sort((a, b) => a.maturity.getTime() - b.maturity.getTime());
 }
 
 /**

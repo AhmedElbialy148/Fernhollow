@@ -157,6 +157,11 @@ export async function getUserId(): Promise<string | null> {
 
 /////////////////////////////////////////////////////////////////////////////////
 //////////////////////// Create User with Org Membership ////////////////////////
+/** The form Supabase Auth stores, and the one the password-reset lookup searches for. */
+export function normalizeEmail(email: string): string {
+  return email.trim().toLowerCase();
+}
+
 export type CreateUserWithMembershipParams = {
   email: string;
   password: string;
@@ -181,7 +186,8 @@ export async function createUserWithOrgMembership(
   params: CreateUserWithMembershipParams,
   adminClient?: Awaited<ReturnType<typeof createAdminClient>>,
 ): Promise<CreateUserWithMembershipResult> {
-  const { email, password, name, phone, role_id, org_id } = params;
+  const { password, name, phone, role_id, org_id } = params;
+  const email = normalizeEmail(params.email);
 
   const db = adminClient ?? (await createAdminClient());
   const { data: existingUser } = await db
@@ -208,6 +214,13 @@ export async function createUserWithOrgMembership(
 
   const userId = authData.user.id;
 
+  /** Removes the half-made account, so the same email can be used again. */
+  const undo = async () => {
+    await db.from("users").delete().eq("id", userId);
+    const { error } = await supabase.auth.admin.deleteUser(userId);
+    if (error) console.error("Could not remove half-created user:", userId, error.message);
+  };
+
   const { error: insertUserError } = await db.from("users").insert({
     id: userId,
     email,
@@ -215,6 +228,7 @@ export async function createUserWithOrgMembership(
     phone: phone ?? null,
   });
   if (insertUserError) {
+    await undo();
     return { ok: false, error: insertUserError.message, status: 400 };
   }
 
@@ -224,6 +238,7 @@ export async function createUserWithOrgMembership(
     role_id,
   });
   if (insertMemError) {
+    await undo();
     return { ok: false, error: insertMemError.message, status: 400 };
   }
 
@@ -310,7 +325,9 @@ export function toCsv(
 }
 export function escapeCsvCell(value: unknown): string {
   if (value === null || value === undefined) return "";
-  const s = String(value);
+  let s = String(value);
+  // Spreadsheets run text that starts like a formula. Plain numbers and phone numbers are safe.
+  if (typeof value === "string" && /^[=+\-@\t\r]/.test(s) && !/^[+-]?[\d\s().,-]+$/.test(s)) s = `'${s}`;
   if (/[",\r\n]/.test(s)) return `"${s.replace(/"/g, '""')}"`;
   return s;
 }

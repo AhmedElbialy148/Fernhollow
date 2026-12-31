@@ -57,6 +57,7 @@ const Index = () => {
     email: user.email || 'N/A',
     phone: user.phone ?? '',
     role: user.org_memberships?.[0]?.role?.name ?? 'N/A',
+    org_id: user.org_memberships?.[0]?.org_id,
   });
 
   const loadUsers = async (override?: { filters?: Record<string, any>; page?: number; sort?: string }) => {

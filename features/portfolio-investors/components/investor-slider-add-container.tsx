@@ -1,6 +1,6 @@
 'use client'
 
-import React, { useState } from 'react'
+import React, { useRef, useState } from 'react'
 import { FormattedUsPhoneInput } from '@/components/design/formatted-us-phone-input'
 import GlassInput from '@/components/design/glass-input'
 import PrimaryButton from '@/components/design/primary-button'
@@ -27,6 +27,8 @@ export default function InvestorSliderAddContainer({ onSuccess, onCancel }: Inve
   const [allocationDrafts, setAllocationDrafts] = useState<AllocationDraft[]>([])
   const [submitting, setSubmitting] = useState(false)
   const [error, setError] = useState<string | null>(null)
+  /** Set once the investor is saved, so that a retry after failed allocations does not create it again. */
+  const createdOrgId = useRef<string | null>(null)
 
   const handleSubmit = async () => {
     setError(null)
@@ -43,21 +45,25 @@ export default function InvestorSliderAddContainer({ onSuccess, onCancel }: Inve
 
     setSubmitting(true)
     try {
-      const org = await orgsHook.create({
-        name: name.trim(),
-        org_types: [OrgTypeEnum.INVESTOR],
-        adminName: name.trim(),
-        adminEmail: email.trim(),
-        adminPhone: phone || undefined,
-      })
-      if (!org) {
-        setError(orgsHook.error ?? 'Failed to create investor.')
-        return
+      if (!createdOrgId.current) {
+        const org = await orgsHook.create({
+          name: name.trim(),
+          org_types: [OrgTypeEnum.INVESTOR],
+          adminName: name.trim(),
+          adminEmail: email.trim(),
+          adminPhone: phone || undefined,
+        })
+        if (!org) {
+          setError(orgsHook.error ?? 'Failed to create investor.')
+          return
+        }
+        createdOrgId.current = org.id
       }
+      const investorOrgId = createdOrgId.current
 
       if (allocationDrafts.length > 0) {
         const payloads = allocationDrafts.map((draft) => ({
-          investor_org_id: org.id,
+          investor_org_id: investorOrgId,
           project_id: draft.project_id,
           company_id: draft.company_id || undefined,
           allocation_amount: Number(draft.allocation_amount),
@@ -75,7 +81,7 @@ export default function InvestorSliderAddContainer({ onSuccess, onCancel }: Inve
         }))
         const allocResult = await allocationsHook.createBulk(payloads)
         if (allocResult === null) {
-          setError(allocationsHook.error ?? 'Failed to create allocations.')
+          setError(`The investor was saved, but the allocations were not: ${allocationsHook.error ?? 'unknown error'}. Press Create again to retry them.`)
           return
         }
       }

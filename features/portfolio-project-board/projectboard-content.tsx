@@ -19,7 +19,6 @@ import { useProjects } from '@/hooks'
 import { capitalizeAllFirstLetters } from '@/lib/utils'
 import { projectStatusHexColors } from '@/utils/projects/project-status-utils'
 import KanbanProjectCard from './components/kanban-project-card'
-import { mapApiProjectsToBoardItems } from './utils/map-api-project-to-board-item'
 
 interface ProjectBoardContentProps {
   data: ProjectBoardTableItem[];
@@ -29,6 +28,8 @@ interface ProjectBoardContentProps {
   setIsPanelOpen: (isOpen: boolean) => void;
   handleRowClick: (project: ProjectBoardTableItem) => void;
   onDataUpdate: (updatedData: ProjectBoardTableItem[]) => void;
+  /** Loads the board again with the current filters, search and page. */
+  onReload: () => Promise<void>;
   viewMode: number;
   onViewModeChange: (value: number) => void;
   onFilterApply?: (key: string, items: string[], type: string, columnConfig?: { filterApiParams?: { text?: string; number?: { from: string; to: string }; date?: { start: string; end: string }; isArray?: boolean; valueField?: 'id' | 'item' } }) => void;
@@ -54,6 +55,7 @@ const ProjectBoardContent = ({
   setIsPanelOpen,
   handleRowClick,
   onDataUpdate,
+  onReload,
   viewMode,
   onViewModeChange,
   onFilterApply,
@@ -167,14 +169,9 @@ const ProjectBoardContent = ({
       setKanbanManualSortIds(ids)
       try {
         const ok = await projectsHook.reorderManualSort(rows)
-        if (!ok) {
-          console.error('Subheadings manual sort failed:', projectsHook.error)
-          return
-        }
-        const refreshed = await projectsHook.getAll({ limit: 500 })
-        if (refreshed?.data) {
-          onDataUpdate(mapApiProjectsToBoardItems(refreshed.data))
-        }
+        if (!ok) console.error('Subheadings manual sort failed:', projectsHook.error)
+        // Also after a failure, which puts the card back where it was.
+        await onReload()
       } finally {
         setKanbanManualSortIds([])
       }
@@ -244,10 +241,7 @@ const ProjectBoardContent = ({
           if (!created) return
 
           // Optional: refresh list so the real UUID replaces the temp id
-          const refreshed = await projectsHook.getAll({ limit: 500 })
-          if (refreshed?.data) {
-            onDataUpdate(mapApiProjectsToBoardItems(refreshed.data))
-          }
+          await onReload()
         } catch (e) {
           console.error('Create new project failed:', e)
         }
@@ -274,14 +268,9 @@ const ProjectBoardContent = ({
       setKanbanManualSortIds(ids)
       try {
         const ok = await projectsHook.reorderManualSort(rows)
-        if (!ok) {
-          console.error('Kanban manual sort failed:', projectsHook.error)
-          return
-        }
-        const refreshed = await projectsHook.getAll({ limit: 500 })
-        if (refreshed?.data) {
-          onDataUpdate(mapApiProjectsToBoardItems(refreshed.data))
-        }
+        if (!ok) console.error('Kanban manual sort failed:', projectsHook.error)
+        // Also after a failure, which puts the card back where it was.
+        await onReload()
       } finally {
         setKanbanManualSortIds([])
       }

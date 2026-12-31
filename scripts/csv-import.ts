@@ -32,7 +32,7 @@
 import { readFileSync } from 'fs'
 import { resolve } from 'path'
 import { createClient, SupabaseClient } from '@supabase/supabase-js'
-import { analyzeCsvBundle, formatCsvImportAnalysis } from '@/lib/csv-import/analyze'
+import { analyzeCsvBundle, findCsvBundleProblem, formatCsvImportAnalysis } from '@/lib/csv-import/analyze'
 import { ingestCsvBundle } from '@/lib/csv-import/ingest'
 import { findCsvFiles, loadCsvBundle, resolveCsvSnapshotDir } from '@/lib/csv-import/locate'
 import { wipeDatabaseForCsvImport } from '@/lib/csv-import/wipe'
@@ -87,6 +87,12 @@ async function main(): Promise<void> {
     console.log(formatCsvImportAnalysis(analyzeCsvBundle(bundle)))
     console.log('\nRe-run without --dry-run to wipe and import.')
     return
+  }
+
+  const problem = findCsvBundleProblem(bundle)
+  if (problem) {
+    console.error(`${problem} Nothing was changed.`)
+    process.exit(1)
   }
 
   const url = process.env.NEXT_PUBLIC_SUPABASE_URL

@@ -43,8 +43,8 @@ interface AssistantTool {
   /** Shown in the chat while the tool runs. */
   label: string;
   description: string;
-  /** Hides the tool from users without `can_view`. The route enforces it regardless. */
-  module?: ModuleKey;
+  /** Hides the tool from users without `can_view` on it, or on any of several. The route enforces it regardless. */
+  module?: ModuleKey | ModuleKey[];
   schema: z.ZodObject;
   dropKeys?: string[];
   call: (args: ToolArgs) => ApiCall;
@@ -108,8 +108,8 @@ export const ASSISTANT_TOOLS: AssistantTool[] = [
     description:
       "Find projects (properties) with owner, lender, status, purchase price, rehab budget, after repair value, mortgage, investor capital, equity, leverage and whether closeout is needed. `total` counts every match and `summary` totals them.",
     schema: z.object({
-      search: z.string().optional().describe("Part of an address, company or lender name"),
-      statuses: z.array(z.string()).optional().describe("Exact status names, as they appear in other results"),
+      search: z.string().optional().describe("Part of an address, company or lender name. Finds one property; its results are not a list of a status"),
+      statuses: z.array(z.string()).optional().describe("Exact status names, as they appear in other results. Needed, without `search`, to list properties that are for sale, rented, closed and so on"),
       min_after_repair_value: z.number().optional(),
       max_after_repair_value: z.number().optional(),
       min_equity: z.number().optional(),
@@ -158,10 +158,16 @@ export const ASSISTANT_TOOLS: AssistantTool[] = [
       "Allocations (one investor's money in one project): property, amount, interest rate, payment term, maturity date, accrued interest, amount due and paid to date. Newest first.",
     schema: z.object({
       investor_ids: z.array(z.uuid()).optional().describe("Investor org ids, from search_investors"),
-      project_ids: z.array(z.uuid()).optional().describe("Project ids, from search_projects"),
+      project_ids: z.array(z.uuid()).optional().describe("Project ids, from search_projects. Include every project you will report on"),
       ...paging,
     }),
-    dropKeys: ["months", "transactions"],
+    // Each row repeats its whole project, which made long lists too big to fit. search_projects has those fields.
+    dropKeys: [
+      "months", "transactions", "created_by", "created_by_user_id", "company_id", "org_types",
+      "lender_org_id", "realtor_org_id", "contractor_org_id", "title_company_id", "project_status_id",
+      "rehab_budget", "purchase_price", "mortgage_amount", "monthly_mortgage_payment", "after_repair_value",
+      "purchase_closing_date", "is_default", "include_in_arv",
+    ],
     call: (args) => ({
       handler: getAllocations,
       path: "allocations",
@@ -333,7 +339,7 @@ export const ASSISTANT_TOOLS: AssistantTool[] = [
       name: "list_project_statuses",
       label: "Reading project statuses",
       description: "The project board's statuses, in board order.",
-      module: ModuleKey.DROPDOWN_CONFIGURATION,
+      module: [ModuleKey.PROJECT_BOARD, ModuleKey.DROPDOWN_CONFIGURATION],
     },
     "project-statuses",
     getProjectStatuses,
@@ -410,7 +416,8 @@ async function runApiCall(call: ApiCall, dropKeys?: string[]): Promise<string> {
 
 /** The tools this user can use. */
 export function buildTools(permissions: ModulePermissions): StructuredToolInterface[] {
-  return ASSISTANT_TOOLS.filter((t) => !t.module || hasModulePermission(permissions, t.module, "can_view")).map((t) =>
+  const canView = (module: ModuleKey) => hasModulePermission(permissions, module, "can_view");
+  return ASSISTANT_TOOLS.filter((t) => !t.module || [t.module].flat().some(canView)).map((t) =>
     tool(async (args) => runApiCall(t.call(args as ToolArgs), t.dropKeys), {
       name: t.name,
       description: t.description,

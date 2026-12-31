@@ -2,14 +2,15 @@ import { createAdminClient } from "@/lib/supabase/server";
 import { ModuleKey, RoleEnum } from "@/lib/constants";
 import { NextResponse } from "next/server";
 import { defineRoute } from "@/shared/api/run-route";
-import { requireAuth, requirePermission, asAppPrincipal } from "@/shared/api/guards/rbac";
+import { requireAuth, requirePermission, asAppPrincipal, readableOrgIds } from "@/shared/api/guards/rbac";
 
 /**
  * GET /api/org-members
+ * Non-internal callers get only the members of orgs they belong to.
  */
 export const GET = defineRoute({
   guards: [requireAuth(), requirePermission(ModuleKey.USER_MANAGEMENT, "can_view")],
-  handler: async function listOrgMembers(request) {
+  handler: async function listOrgMembers(request, ctx) {
     try {
       const { searchParams } = new URL(request.url);
       const orgId = searchParams.get("org_id");
@@ -25,6 +26,8 @@ export const GET = defineRoute({
         .select("org_id, user_id, role_id, created_at, orgs(*), users(*), roles(*)", { count: "exact" })
         .order("created_at", { ascending: false });
 
+      const ownOrgIds = readableOrgIds(ctx.principal);
+      if (ownOrgIds) query = query.in("org_id", ownOrgIds);
       if (orgId) query = query.eq("org_id", orgId);
       if (userId) query = query.eq("user_id", userId);
 

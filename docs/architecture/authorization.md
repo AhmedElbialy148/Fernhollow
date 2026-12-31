@@ -64,6 +64,7 @@ The second layer is enforced **per route** in the query. Examples:
 - **Internal users** (`isInternalAdminOrUser`) — see everything. Bypass row scoping in most routes.
 - **Investor users** — `GET /api/allocations` filters by `investor_org_id IN <user's org IDs>`.
 - **Lender / realtor / contractor users** — project queries filter by `lender_org_id` / `realtor_org_id` / `contractor_org_id` matching the user's memberships.
+- **Organizations and people** — `GET /api/orgs`, `/api/org-members`, `/api/users` and `/api/users/[id]` return only the caller's own orgs and the people in them (`readableOrgIds`), because they carry emails and phone numbers. Tests: `tests/contact-details.test.ts`.
 - **Allocations inside a project** — `visibleAllocations` (`lib/projects-visibility.ts`): an investor gets only their own; internal staff and the project's lender, realtor or contractor get all of them.
 
 When you add a new API route, **always do both checks**. Module permission alone is not enough — without row scoping, an investor user with `can_view: true` on the Investors module could read all allocations system-wide by hitting the API directly.

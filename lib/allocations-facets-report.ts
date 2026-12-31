@@ -12,13 +12,20 @@ export type RawAllocationForFacets = {
   allocation_amount: number | string | null;
   interest_rate_percentage: number | string | null;
   note_maturity_date: string | null;
-  investor_org?: { name?: string | null; note_expiration_date?: string | null } | null;
+  investor_org?: {
+    name?: string | null;
+    note_expiration_date?: string | null;
+    org_members?: {
+      created_at?: string | null;
+      role?: { key?: string | null } | null;
+      user?: { email?: string | null } | null;
+    }[] | null;
+  } | null;
   project?: {
     address?: string | null;
     company_id?: string | null;
     company?: { name?: string | null; id?: string | null } | null;
   } | null;
-  created_by?: { email?: string | null } | null;
 };
 
 export type ExpirationReportRow = {
@@ -53,11 +60,19 @@ function expirationDate(a: RawAllocationForFacets): string | null {
   return raw ? String(raw).slice(0, 10) : null;
 }
 
+/** The investor's contact: its first admin, as on the Investors page. Falls back to the org name. */
+function contactEmail(a: RawAllocationForFacets): string {
+  const [contact] = (a.investor_org?.org_members ?? [])
+    .filter((m) => m.role?.key === "admin")
+    .sort((x, y) => String(x.created_at ?? "").localeCompare(String(y.created_at ?? "")));
+  return contact?.user?.email || a.investor_org?.name || "N/A";
+}
+
 export function rawToExpirationRow(a: RawAllocationForFacets, asOf: Date): ExpirationReportRow {
   const company = a.project?.company?.name ?? "N/A";
   const investor = a.investor_org?.name ?? "N/A";
   const property = a.project?.address ?? "N/A";
-  const email = a.created_by?.email ?? investor;
+  const email = contactEmail(a);
   const exp = expirationDate(a);
   return {
     id: a.id,
@@ -70,8 +85,8 @@ export function rawToExpirationRow(a: RawAllocationForFacets, asOf: Date): Expir
     rate: Number(a.interest_rate_percentage) || 0,
     expiration_date: exp,
     days_until_expiration: daysUntilMaturity(exp, asOf),
-    contact_info: email || "N/A",
-    email: email || "N/A",
+    contact_info: email,
+    email,
   };
 }
 
@@ -247,7 +262,7 @@ export function matchesRawAllocation(a: RawAllocationForFacets, p: FacetsSearchP
   const company = a.project?.company?.name ?? "N/A";
   const investor = a.investor_org?.name ?? "N/A";
   const property = a.project?.address ?? "N/A";
-  const email = a.created_by?.email ?? investor;
+  const email = contactEmail(a);
   const companyId = a.project?.company_id ?? a.project?.company?.id ?? null;
   const exp = expirationDate(a);
 

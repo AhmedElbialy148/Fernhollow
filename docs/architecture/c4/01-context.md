@@ -16,8 +16,6 @@ C4Context
     System_Ext(s3,          "Object storage",      "User avatars, file uploads (via Supabase S3-compatible endpoint).")
     System_Ext(appfolio,    "AppFolio",            "External property-management system; CSV exports feed the importer.")
     System_Ext(asana,       "Asana",               "External task tracker; the Job Board CSV is an Asana export.")
-    System_Ext(quickbooks,  "QuickBooks",          "External accounting (link-out only today).")
-    System_Ext(buildertrend,"Buildertrend",        "External construction-management (link-out only today).")
     System_Ext(vercel,      "Vercel",              "Hosts the Next.js app.")
 
     Rel(internal, fernhollow, "Manage projects, run reports, edit master data", "HTTPS / web")
@@ -32,10 +30,6 @@ C4Context
     Rel(sysadmin, asana,       "Exports Job Board",  "Browser")
     Rel(sysadmin, fernhollow,      "Uploads CSVs to importer", "CLI / HTTPS")
 
-    Rel(internal, appfolio,     "Link out",   "Browser")
-    Rel(internal, quickbooks,   "Link out",   "Browser")
-    Rel(internal, buildertrend, "Link out",   "Browser")
-
     UpdateLayoutConfig($c4ShapeInRow="3", $c4BoundaryInRow="1")
 ```
 
@@ -46,7 +40,7 @@ For environments that don't render Mermaid (terminal, plain-text diff, some mark
 ```
                 ┌──────────────────────┐    ┌────────────────────┐    ┌───────────────────┐
                 │  Internal staff      │    │  Investor          │    │  system admin        │
-                │  (PM/ops/leadership) │    │  (private LP)      │    │  (admin@misol…)   │
+                │  (PM/ops/leadership) │    │  (private LP)      │    │  (one set email)  │
                 └──────────┬───────────┘    └─────────┬──────────┘    └────────┬──────────┘
                            │ HTTPS / web              │ HTTPS / web            │ CLI / HTTPS
                            ▼                          ▼                         ▼
@@ -54,12 +48,12 @@ For environments that don't render Mermaid (terminal, plain-text diff, some mark
                 │                              FERNHOLLOW                                   │
                 │   Portfolio management + investor distribution math (web + REST + DB) │
                 └─┬──────────────────┬─────────────────────┬───────────────────┬────────┘
-                  │ SQL + Auth       │ S3                  │ Build + deploy    │ link-out
+                  │ SQL + Auth       │ S3                  │ Build + deploy    │ CSV files
                   ▼                  ▼                     ▼                   ▼
             ┌──────────┐    ┌────────────────┐     ┌────────────┐     ┌──────────────────┐
             │ Supabase │    │ Object storage │     │   Vercel   │     │ AppFolio / Asana │
-            │  (PG +   │    │  (avatars,     │     │  (hosting) │     │  QuickBooks /    │
-            │   Auth)  │    │   future docs) │     │            │     │  Buildertrend    │
+            │  (PG +   │    │  (avatars,     │     │  (hosting) │     │  (CSV exports)   │
+            │   Auth)  │    │   future docs) │     │            │     │                  │
             └──────────┘    └────────────────┘     └────────────┘     └──────────────────┘
                                                                            ▲
                                                                            │ Browser export
@@ -81,7 +75,6 @@ For environments that don't render Mermaid (terminal, plain-text diff, some mark
 - **Object storage** — S3-compatible (Supabase Storage). Currently only user avatars; built for future doc storage.
 - **AppFolio** — external property-management system. Investors, positions, contacts, distributions are exported from here as CSVs.
 - **Asana** — task tracking. The "Job Board" CSV is an Asana board export; rows become Fernhollow projects.
-- **QuickBooks** / **Buildertrend** — link-out only today (sidebar deep links). No data integration.
 - **Vercel** — hosting platform for the Next.js app.
 
 ## What's next

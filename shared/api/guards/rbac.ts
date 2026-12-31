@@ -44,6 +44,15 @@ export function asAppPrincipal(principal: Principal): AppPrincipal {
 }
 
 /**
+ * The orgs whose records and people the caller may read: their own, or `null` for staff,
+ * who see every org. A route that lists orgs or people must filter by this.
+ */
+export function readableOrgIds(principal: Principal): string[] | null {
+  const { isInternal, orgMemberships } = asAppPrincipal(principal);
+  return isInternal ? null : orgMemberships.map((m) => m.org_id);
+}
+
+/**
  * Require a verified session, resolved from the configured auth adapter (the
  * Supabase session — never a header). Adds `{ principal }` for downstream
  * guards and the handler; returns 401 (flat shape) when there is none.
@@ -75,18 +84,18 @@ export function requireAuth(options: { allowInDemo?: boolean } = {}): Guard<obje
  * Returns 403 when missing. Equivalent to the legacy
  * `hasModulePermission(userData.permissions, moduleKey, action)` check.
  *
- * @param moduleKey - the app module being accessed
+ * @param moduleKey - the app module being accessed, or several when access to any one is enough
  * @param action - can_view | can_create | can_edit | can_delete
  */
 export function requirePermission(
-  moduleKey: ModuleKey,
+  moduleKey: ModuleKey | ModuleKey[],
   action: ModulePermissionAction,
 ): Guard<{ principal: Principal }, object> {
   return {
     name: "requirePermission",
     run(ctx) {
       const principal = asAppPrincipal(ctx.principal);
-      if (!hasModulePermission(principal.modulePermissions, moduleKey, action)) {
+      if (![moduleKey].flat().some((key) => hasModulePermission(principal.modulePermissions, key, action))) {
         return denied(403, "Unauthorized");
       }
     },
